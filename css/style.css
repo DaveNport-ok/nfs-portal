@@ -409,7 +409,6 @@ body.chats-page, body.topic-page, body.leaderboard-page {
   left: 0;
   width: 100%;
   height: 100%;
-  backdrop-filter: blur(4px);
   z-index: 2000;
 }
 
@@ -2354,7 +2353,7 @@ button:not(.btn-tuning):not(.steam-friends-toggle-btn):hover::after,
   }
 }
 
-/* Фикс для модалки поддержки */
+/* модалка поддержки */
 .modal input,
 .modal textarea,
 [id*="support"] input,
@@ -2379,6 +2378,25 @@ button:not(.btn-tuning):not(.steam-friends-toggle-btn):hover::after,
   max-width: 100% !important;
   box-sizing: border-box !important;
   display: block !important;
+}
+
+@media screen and (max-width: 768px) {
+  /* Само окно саппорта */
+  [id*="supportModal"],
+  [id*="support"].modal {
+    width: 92% !important;
+    max-width: 380px !important;
+    max-height: 85vh !important;
+    overflow-y: auto !important;
+    padding: 20px 16px !important;
+    z-index: 10000 !important;
+  }
+
+  [id*="support"] input,
+  [id*="support"] textarea {
+    padding: 10px !important;
+    font-size: 0.9rem !important;
+  }
 }
 
 /* Пагинация лидерборда */
