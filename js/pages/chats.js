@@ -13,6 +13,11 @@ let currentChat = {
   type: 'public' // 'public' | 'private'
 };
 
+const PAGE_SIZE = 100;
+let oldestMessageTimestamp = null;
+let hasMoreMessages = false;
+let isLoadingMore = false;
+
 let specialUsers = {};
 let profilesById = {};
 let selectedFile = null;
@@ -214,6 +219,8 @@ window.switchChat = async (targetId, title, type) => {
   const resolvedTitle = liveProfile?.username || title;
 
   currentChat = { id: targetId, title: resolvedTitle, type };
+  oldestMessageTimestamp = null;
+  hasMoreMessages = false;
 
   const titleEl = document.getElementById('chatWithTitle');
   const statusEl = document.getElementById('chatStatus');
@@ -341,6 +348,144 @@ async function loadRecentDMs() {
 }
 
 /**
+ * Допоміжний запит повідомлень з підтримкою пагінації
+ */
+async function fetchMessagesPage(beforeTimestamp = null) {
+  if (currentChat.type === 'public') {
+    let query = _supabase
+      .from('messages')
+      .select('*')
+      .eq('room_id', 'global')
+      .order('created_at', { ascending: false })
+      .limit(PAGE_SIZE);
+
+    if (beforeTimestamp) {
+      query = query.lt('created_at', beforeTimestamp);
+    }
+
+    const res = await query;
+    return {
+      data: res.data ? [...res.data].reverse() : [],
+      error: res.error
+    };
+  } else {
+    let query = _supabase
+      .from('direct_messages')
+      .select('*')
+      .or(`and(sender_id.eq.${currentUserId},receiver_id.eq.${currentChat.id}),and(sender_id.eq.${currentChat.id},receiver_id.eq.${currentUserId})`)
+      .order('created_at', { ascending: false })
+      .limit(PAGE_SIZE);
+
+    if (beforeTimestamp) {
+      query = query.lt('created_at', beforeTimestamp);
+    }
+
+    const res = await query;
+    return {
+      data: res.data ? [...res.data].reverse() : [],
+      error: res.error
+    };
+  }
+}
+
+/**
+ * Простий текстовий перемикач "LOAD EARLIER MESSAGES" вгорі чату
+ */
+function updateLoadMoreButton() {
+  const box = document.getElementById('msgBox');
+  if (!box) return;
+
+  const existingBtn = document.getElementById('loadMoreMsgsWrapper');
+  if (existingBtn) existingBtn.remove();
+
+  if (!hasMoreMessages) return;
+
+  const btnHTML = `
+    <div id="loadMoreMsgsWrapper" style="text-align: center; margin-bottom: 12px;">
+      <span
+        id="loadMoreMsgsBtn"
+        role="button"
+        tabindex="0"
+        onclick="loadMoreMessages()"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadMoreMessages();}"
+        style="
+          color: #ffffff;
+          font-family: monospace;
+          font-size: 0.78rem;
+          cursor: pointer;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+          transition: color 0.15s;
+        "
+        onmouseover="this.style.color='var(--nfs-yellow, #f1c40f)'"
+        onmouseout="this.style.color='#ffffff'">
+        LOAD EARLIER MESSAGES
+      </span>
+    </div>
+  `;
+
+  box.insertAdjacentHTML('afterbegin', btnHTML);
+}
+
+/**
+ * Підвантаження старіших повідомлень по кліку
+ */
+window.loadMoreMessages = async () => {
+  if (isLoadingMore || !hasMoreMessages || !oldestMessageTimestamp) return;
+
+  const box = document.getElementById('msgBox');
+  const btn = document.getElementById('loadMoreMsgsBtn');
+  if (!box) return;
+
+  isLoadingMore = true;
+  if (btn) {
+    btn.style.pointerEvents = 'none';
+    btn.style.color = '#888';
+    btn.textContent = 'LOADING...';
+  }
+
+  const prevScrollHeight = box.scrollHeight;
+  const prevScrollTop = box.scrollTop;
+
+  try {
+    const { data, error } = await fetchMessagesPage(oldestMessageTimestamp);
+
+    if (error) {
+      console.error('Load more error:', error);
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      hasMoreMessages = false;
+      updateLoadMoreButton();
+      return;
+    }
+
+    oldestMessageTimestamp = data[0].created_at;
+    hasMoreMessages = data.length === PAGE_SIZE;
+
+    const wrapper = document.getElementById('loadMoreMsgsWrapper');
+    if (wrapper) wrapper.remove();
+
+    const fragmentHTML = data.map(m => buildMessageHTML(m)).join('');
+    box.insertAdjacentHTML('afterbegin', fragmentHTML);
+
+    updateLoadMoreButton();
+
+    const newScrollHeight = box.scrollHeight;
+    box.scrollTop = prevScrollTop + (newScrollHeight - prevScrollHeight);
+  } finally {
+    isLoadingMore = false;
+    const updatedBtn = document.getElementById('loadMoreMsgsBtn');
+    if (updatedBtn) {
+      updatedBtn.style.pointerEvents = 'auto';
+      updatedBtn.style.color = '#ffffff';
+      updatedBtn.textContent = 'LOAD EARLIER MESSAGES';
+    }
+  }
+};
+
+/**
  * Завантаження останніх 100 повідомлень активного чату
  */
 async function loadMessages() {
@@ -352,28 +497,7 @@ async function loadMessages() {
 
   box.innerHTML = '<div style="color: #555; text-align: center; padding: 25px; font-family: monospace;">TUNING FREQUENCY...</div>';
 
-  let data = null;
-  let error = null;
-
-  if (currentChat.type === 'public') {
-    const res = await _supabase
-      .from('messages')
-      .select('*')
-      .eq('room_id', 'global')
-      .order('created_at', { ascending: false })
-      .limit(100);
-    data = res.data ? [...res.data].reverse() : [];
-    error = res.error;
-  } else {
-    const res = await _supabase
-      .from('direct_messages')
-      .select('*')
-      .or(`and(sender_id.eq.${currentUserId},receiver_id.eq.${currentChat.id}),and(sender_id.eq.${currentChat.id},receiver_id.eq.${currentUserId})`)
-      .order('created_at', { ascending: false })
-      .limit(100);
-    data = res.data ? [...res.data].reverse() : [];
-    error = res.error;
-  }
+  const { data, error } = await fetchMessagesPage();
 
   if (error) {
     console.error('Fetch error:', error);
@@ -384,28 +508,24 @@ async function loadMessages() {
   box.innerHTML = '';
 
   if (!data || data.length === 0) {
+    oldestMessageTimestamp = null;
+    hasMoreMessages = false;
     box.innerHTML = '<div style="color: #444; font-style: italic; text-align: center; margin-top: 40px; font-family: sans-serif;">Frequency is clear. No messages yet...</div>';
     return;
   }
 
+  oldestMessageTimestamp = data[0].created_at;
+  hasMoreMessages = data.length === PAGE_SIZE;
+
   data.forEach(m => renderMessage(m, false));
+  updateLoadMoreButton();
   scrollBottom();
 }
 
 /**
- * Рендеринг одного повідомлення (Свої — праворуч, чужі — ліворуч)
+ * Генерація HTML одного повідомлення
  */
-function renderMessage(m, shouldScroll = true) {
-  const box = document.getElementById('msgBox');
-  if (!box) return;
-
-  const existing = document.getElementById(`msg-${m.id}`);
-  if (existing) {
-    const textEl = existing.querySelector('.msg-text');
-    if (textEl) textEl.textContent = m.text || '';
-    return;
-  }
-
+function buildMessageHTML(m) {
   const dateObj = new Date(m.created_at);
   const msgDate = dateObj.toLocaleString('en-US', {
     month: 'short',
@@ -465,7 +585,7 @@ function renderMessage(m, shouldScroll = true) {
       border-radius: 2px 6px 6px 2px;
     `;
 
-  const msgHTML = `
+  return `
     <div class="chat-msg-wrapper ${isMine ? 'outgoing-wrapper' : 'incoming-wrapper'}" style="display: flex; width: 100%; justify-content: ${isMine ? 'flex-end' : 'flex-start'}; margin-bottom: 12px;">
       <div class="chat-msg-row ${isMine ? 'outgoing' : 'incoming'}" id="msg-${m.id}" style="max-width: 82%; width: fit-content; min-width: 180px; padding: 10px 14px; box-sizing: border-box; backdrop-filter: blur(4px); ${bubbleStyle}">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 5px;">
@@ -485,8 +605,23 @@ function renderMessage(m, shouldScroll = true) {
       </div>
     </div>
   `;
+}
 
-  box.insertAdjacentHTML('beforeend', msgHTML);
+/**
+ * Рендеринг одного повідомлення (Свої — праворуч, чужі — ліворуч)
+ */
+function renderMessage(m, shouldScroll = true) {
+  const box = document.getElementById('msgBox');
+  if (!box) return;
+
+  const existing = document.getElementById(`msg-${m.id}`);
+  if (existing) {
+    const textEl = existing.querySelector('.msg-text');
+    if (textEl) textEl.textContent = m.text || '';
+    return;
+  }
+
+  box.insertAdjacentHTML('beforeend', buildMessageHTML(m));
 
   if (shouldScroll) {
     scrollBottom();
