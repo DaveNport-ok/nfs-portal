@@ -6,7 +6,7 @@ let currentUserId = null;
 let myName = "";
 let myProfile = null;
 
-// Текущий активный чат (по умолчанию — общий канал)
+// Поточний активний чат (за замовчуванням — загальний канал)
 let currentChat = {
   id: 'global',
   title: 'GENERAL CHANNEL',
@@ -14,16 +14,34 @@ let currentChat = {
 };
 
 let specialUsers = {};
+let profilesById = {};
 let selectedFile = null;
 let isSending = false;
 let messagesSubscription = null;
 let dmsSubscription = null;
 
+function getLiveUserById(userId, fallbackName = '') {
+  if (userId && profilesById[userId]) {
+    return profilesById[userId];
+  }
+  if (fallbackName && specialUsers[fallbackName.toLowerCase()]) {
+    return specialUsers[fallbackName.toLowerCase()];
+  }
+  return {
+    id: userId || null,
+    admin: false,
+    vip: false,
+    avatar: null,
+    status: 'OFFLINE',
+    username: fallbackName || 'Unknown'
+  };
+}
+
 window.onload = async () => {
   const { data: { user } } = await _supabase.auth.getUser();
 
   if (user) {
-    // 1. АВТОРИЗОВАННЫЙ ГОНЩИК
+    // 1. АВТОРИЗОВАНИЙ ГОНЩИК
     currentUserId = user.id;
     window.currentUserId = user.id;
 
@@ -48,7 +66,7 @@ window.onload = async () => {
       if (typeof checkAdminReplies === 'function') checkAdminReplies();
     }
   } else {
-    // 2. ГОСТЕВОЙ РЕЖИМ
+    // 2. ГОСТОВИЙ РЕЖИМ
     currentUserId = null;
     window.currentUserId = null;
     myName = "";
@@ -68,30 +86,29 @@ window.onload = async () => {
 
     if (typeof initGlobalStatus === 'function') initGlobalStatus(_supabase, null);
 
-    // Блокируем поля ввода чата для гостя
     lockChatInputsForGuest();
   }
 
-  // Загружаем список ролей и список диалогов
+  // Завантажуємо список ролей/профілів та список діалогів
   await fetchSpecialRoles();
   await loadRecentDMs();
 
-  // ПРОВЕРКА ПЕРЕХОДА ИЗ ПРОФИЛЯ ПО ССЫЛКЕ (?to=username)
+  // Перевірка переходу з профілю за посиланням (?toId=... або ?to=username)
   const urlParams = new URLSearchParams(window.location.search);
+  const targetRacerId = urlParams.get('toId');
   const targetRacerName = urlParams.get('to');
 
-  if (targetRacerName && !myProfile?.isGuest) {
-    await openChatWithRacer(targetRacerName);
+  if (!myProfile?.isGuest && (targetRacerId || targetRacerName)) {
+    await openChatWithRacer({ id: targetRacerId, username: targetRacerName });
   } else {
     await loadMessages();
   }
 
-  // Запуск подписок на новые сообщения в реальном времени
   initRealtime();
 };
 
 /**
- * Блокировка полей ввода для неавторизованных гостей
+ * Блокування полів вводу для неавторизованих гостей
  */
 function lockChatInputsForGuest() {
   const chatInput = document.getElementById('chatInput');
@@ -119,13 +136,16 @@ function lockChatInputsForGuest() {
 }
 
 /**
- * Получение профилей для отображения аватарок и ролей
+ * Отримання профілів для відображення актуальних ніків, аватарок і ролей
  */
 async function fetchSpecialRoles() {
   const { data } = await _supabase.from('profiles').select('id, username, is_admin, is_vip, avatar_url, status');
+  specialUsers = {};
+  profilesById = {};
+
   if (data) {
     data.forEach(u => {
-      specialUsers[u.username.toLowerCase()] = {
+      const entry = {
         id: u.id,
         admin: u.is_admin,
         vip: u.is_vip,
@@ -133,25 +153,43 @@ async function fetchSpecialRoles() {
         status: u.status || 'OFFLINE',
         username: u.username
       };
+      profilesById[u.id] = entry;
+      if (u.username) {
+        specialUsers[u.username.toLowerCase()] = entry;
+      }
     });
   }
 }
 
 /**
- * Открытие персонального диалога по никнейму из URL (?to=...)
+ * Відкриття персонального діалогу по id або нікнейму з URL
  */
-async function openChatWithRacer(username) {
-  const cleanName = username.trim();
-  let racer = specialUsers[cleanName.toLowerCase()];
+async function openChatWithRacer({ id = null, username = null }) {
+  let racer = null;
 
-  if (!racer) {
+  if (id && profilesById[id]) {
+    racer = profilesById[id];
+  } else if (id) {
     const { data } = await _supabase
       .from('profiles')
       .select('id, username')
-      .ilike('username', cleanName)
+      .eq('id', id)
       .maybeSingle();
-
     if (data) racer = data;
+  }
+
+  if (!racer && username) {
+    const cleanName = username.trim();
+    racer = specialUsers[cleanName.toLowerCase()] || null;
+
+    if (!racer) {
+      const { data } = await _supabase
+        .from('profiles')
+        .select('id, username')
+        .ilike('username', cleanName)
+        .maybeSingle();
+      if (data) racer = data;
+    }
   }
 
   if (racer && racer.id !== currentUserId) {
@@ -162,7 +200,7 @@ async function openChatWithRacer(username) {
 }
 
 /**
- * Переключение чата (Общий или Личные сообщения)
+ * Перемикання чату (Загальний або Особисті повідомлення)
  */
 window.switchChat = async (targetId, title, type) => {
   if (type === 'private' && (!myProfile || myProfile.isGuest)) {
@@ -172,25 +210,25 @@ window.switchChat = async (targetId, title, type) => {
     return;
   }
 
-  currentChat = { id: targetId, title, type };
+  const liveProfile = type === 'private' ? getLiveUserById(targetId, title) : null;
+  const resolvedTitle = liveProfile?.username || title;
 
-  // Обновляем шапку текущего чата
+  currentChat = { id: targetId, title: resolvedTitle, type };
+
   const titleEl = document.getElementById('chatWithTitle');
   const statusEl = document.getElementById('chatStatus');
   if (titleEl) {
-    titleEl.innerHTML = `<span class="back-to-chats-btn" onclick="closeMobileChat(event)">&larr; </span>${title}`;
+    titleEl.innerHTML = `<span class="back-to-chats-btn" onclick="closeMobileChat(event)">&larr; </span>${resolvedTitle}`;
   }
   if (statusEl) {
     statusEl.textContent = type === 'public' ? 'PUBLIC FREQUENCY' : 'SECURE P2P LINK';
   }
 
-  // Переключение активного класса в боковом списке
   document.querySelectorAll('.chat-item').forEach(el => el.classList.remove('active'));
   if (type === 'public') {
     document.getElementById('publicChatBtn')?.classList.add('active');
   } else {
     document.getElementById(`chat-${targetId}`)?.classList.add('active');
-    // Помечаем входящие сообщения как прочитанные
     if (currentUserId) {
       await _supabase.from('direct_messages')
         .update({ is_read: true })
@@ -199,7 +237,6 @@ window.switchChat = async (targetId, title, type) => {
     }
   }
 
-  // Открытие шторки на мобильных экранах
   document.querySelector('.app-container')?.classList.add('mobile-chat-open');
 
   await loadMessages();
@@ -215,7 +252,7 @@ window.closeMobileChat = (e) => {
 };
 
 /**
- * Загрузка бокового списка личных диалогов (Recent DMs)
+ * Завантаження бокового списку особистих діалогів (Recent DMs)
  */
 async function loadRecentDMs() {
   const container = document.getElementById('dmListContainer');
@@ -228,7 +265,7 @@ async function loadRecentDMs() {
         <div style="font-family: Arial, sans-serif !important; font-size: 0.8rem; line-height: 1.4; color: #888;">
           Direct messages are available to registered drivers only.
         </div>
-        <a href="auth.html" style="color: var(--nfs-yellow, #f1c40f); font-weight: bold; text-decoration: none; display: inline-block; margin-top: 10px;">LOG IN</a>
+        <a href="../../auth.html" style="color: var(--nfs-yellow, #f1c40f); font-weight: bold; text-decoration: none; display: inline-block; margin-top: 10px;">LOG IN</a>
       </div>
     `;
     return;
@@ -245,20 +282,27 @@ async function loadRecentDMs() {
     const contacts = new Map();
     if (data) {
       data.forEach(m => {
-        const otherId = (m.sender_id === currentUserId) ? m.receiver_id : m.sender_id;
-        const otherName = (m.sender_id === currentUserId) ? m.receiver_name : m.sender_name;
+        const isSender = m.sender_id === currentUserId;
+        const otherId = isSender ? m.receiver_id : m.sender_id;
+        const fallbackOtherName = isSender ? m.receiver_name : m.sender_name;
 
         if (otherId && otherId !== currentUserId) {
+          const liveUser = getLiveUserById(otherId, fallbackOtherName);
+          const displayName = liveUser.username || fallbackOtherName || 'Unknown';
+
           if (!contacts.has(otherId)) {
-            const uData = specialUsers[otherName?.toLowerCase()] || { avatar: null };
             contacts.set(otherId, {
               id: otherId,
-              name: otherName,
-              avatar: uData.avatar,
+              name: displayName,
+              avatar: liveUser.avatar || null,
               lastMsg: m.text || '📎 Attachment',
               unreadCount: 0
             });
+          } else {
+            contacts.get(otherId).name = displayName;
+            if (liveUser.avatar) contacts.get(otherId).avatar = liveUser.avatar;
           }
+
           if (m.receiver_id === currentUserId && m.is_read === false) {
             if (currentChat.type !== 'private' || String(currentChat.id) !== String(m.sender_id)) {
               contacts.get(otherId).unreadCount++;
@@ -274,11 +318,12 @@ async function loadRecentDMs() {
       const active = currentChat.type === 'private' && String(currentChat.id) === String(id);
       const isOnline = Boolean(typeof onlineUsers !== 'undefined' && onlineUsers[val.name]);
       const borderColor = isOnline ? '#2ecc71' : '#555';
+      const safeName = val.name.replace(/'/g, "\\'");
 
       container.innerHTML += `
-        <div id="chat-${id}" class="chat-item ${active ? 'active' : ''}" onclick="switchChat('${id}', '${val.name}', 'private')">
+        <div id="chat-${id}" class="chat-item ${active ? 'active' : ''}" onclick="switchChat('${id}', '${safeName}', 'private')">
           <div class="avatar-wrapper">
-            <div class="chat-avatar" style="border: 2px solid ${borderColor};">
+            <div class="chat-avatar" style="border-width: 2px; border-style: solid; border-color: ${borderColor};">
               ${val.avatar ? `<img src="${val.avatar}">` : `<div style="color: #fff; font-weight: bold;">${val.name ? val.name[0].toUpperCase() : 'U'}</div>`}
             </div>
           </div>
@@ -296,13 +341,12 @@ async function loadRecentDMs() {
 }
 
 /**
- * Загрузка сообщений активного чата
+ * Завантаження останніх 100 повідомлень активного чату
  */
 async function loadMessages() {
   const box = document.getElementById('msgBox');
   if (!box) return;
 
-  // Гарантируем вертикальный flex-поток для корректного разделения право/лево
   box.style.display = 'flex';
   box.style.flexDirection = 'column';
 
@@ -316,18 +360,18 @@ async function loadMessages() {
       .from('messages')
       .select('*')
       .eq('room_id', 'global')
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: false })
       .limit(100);
-    data = res.data;
+    data = res.data ? [...res.data].reverse() : [];
     error = res.error;
   } else {
     const res = await _supabase
       .from('direct_messages')
       .select('*')
       .or(`and(sender_id.eq.${currentUserId},receiver_id.eq.${currentChat.id}),and(sender_id.eq.${currentChat.id},receiver_id.eq.${currentUserId})`)
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: false })
       .limit(100);
-    data = res.data;
+    data = res.data ? [...res.data].reverse() : [];
     error = res.error;
   }
 
@@ -349,7 +393,7 @@ async function loadMessages() {
 }
 
 /**
- * Рендеринг одного сообщения (Свои — справа, чужие — слева)
+ * Рендеринг одного повідомлення (Свої — праворуч, чужі — ліворуч)
  */
 function renderMessage(m, shouldScroll = true) {
   const box = document.getElementById('msgBox');
@@ -371,8 +415,14 @@ function renderMessage(m, shouldScroll = true) {
     minute: '2-digit'
   });
 
-  const isMine = currentUserId && (m.sender_id === currentUserId || (myName && m.sender_name?.toLowerCase() === myName.toLowerCase()));
+  const isMine = Boolean(currentUserId && m.sender_id && m.sender_id === currentUserId);
   const canManage = isMine || Boolean(window.myProfile?.is_admin);
+
+  const uData = getLiveUserById(m.sender_id, m.sender_name);
+  const displaySenderName = uData.username || m.sender_name || 'Unknown';
+  const profileHref = m.sender_id
+    ? `profile.html?id=${encodeURIComponent(m.sender_id)}&u=${encodeURIComponent(displaySenderName)}`
+    : `profile.html?u=${encodeURIComponent(displaySenderName)}`;
 
   const actionButtonsHTML = canManage ? `
     <span style="display: inline-flex; align-items: center; gap: 6px; margin-left: 8px;">
@@ -401,9 +451,6 @@ function renderMessage(m, shouldScroll = true) {
     </div>
   ` : '';
 
-  const uData = specialUsers[m.sender_name?.toLowerCase()] || { admin: false, avatar: null };
-
-  // Цветовой стиль: золотистый для своих, графитовый для чужих
   const bubbleStyle = isMine
     ? `
       background: rgba(241, 196, 15, 0.08);
@@ -423,8 +470,8 @@ function renderMessage(m, shouldScroll = true) {
       <div class="chat-msg-row ${isMine ? 'outgoing' : 'incoming'}" id="msg-${m.id}" style="max-width: 82%; width: fit-content; min-width: 180px; padding: 10px 14px; box-sizing: border-box; backdrop-filter: blur(4px); ${bubbleStyle}">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 5px;">
           <span style="display: inline-flex; align-items: center; gap: 6px;">
-            <span class="racer-link ${uData.admin ? 'admin-glow' : ''}" style="color: var(--nfs-yellow, #f1c40f); font-weight: bold; cursor: pointer; font-size: 0.85rem; font-family: 'Wallpoet', Arial, sans-serif;" onclick="window.location.href='profile.html?u=${encodeURIComponent(m.sender_name)}'">
-              ${m.sender_name} ${isMine ? '<small style="color: #888; font-size: 0.65rem;">(YOU)</small>' : ''}
+            <span class="racer-link ${uData.admin ? 'admin-glow' : ''}" style="color: var(--nfs-yellow, #f1c40f); font-weight: bold; cursor: pointer; font-size: 0.85rem; font-family: 'Wallpoet', Arial, sans-serif;" onclick="window.location.href='${profileHref}'">
+              ${displaySenderName} ${isMine ? '<small style="color: #888; font-size: 0.65rem;">(YOU)</small>' : ''}
             </span>
             ${uData.admin ? '<span class="badge-admin" style="font-size: 0.6rem; background: #e74c3c; color: #fff; padding: 1px 4px; font-weight: bold; border-radius: 2px;">ADM</span>' : ''}
           </span>
@@ -447,7 +494,7 @@ function renderMessage(m, shouldScroll = true) {
 }
 
 /**
- * Отправка сообщения
+ * Відправка повідомлення
  */
 window.doSendMessage = async () => {
   if (!currentUserId || window.myProfile?.isGuest) {
@@ -548,7 +595,7 @@ window.doSendMessage = async () => {
 };
 
 /**
- * Загрузка файлов в Storage
+ * Завантаження файлів у Storage
  */
 async function uploadAttachment(file) {
   const fileExt = file.name.split('.').pop() || 'png';
@@ -596,7 +643,7 @@ window.handleFileSelected = (e) => {
 };
 
 /**
- * Редактирование сообщения
+ * Редагування повідомлення
  */
 window.editMessage = async (msgId) => {
   if (!currentUserId || window.myProfile?.isGuest) return;
@@ -645,7 +692,7 @@ window.editMessage = async (msgId) => {
 };
 
 /**
- * Удаление сообщения
+ * Видалення повідомлення
  */
 window.deleteMessage = async (msgId) => {
   if (!currentUserId || window.myProfile?.isGuest) return;
@@ -687,13 +734,12 @@ window.deleteMessage = async (msgId) => {
 };
 
 /**
- * Инициализация Realtime подписок для публичного канала и ЛС
+ * Ініціалізація Realtime підписок для публічного каналу та ЛС
  */
 function initRealtime() {
   if (messagesSubscription) _supabase.removeChannel(messagesSubscription);
   if (dmsSubscription) _supabase.removeChannel(dmsSubscription);
 
-  // 1. Публичные сообщения (слушают все)
   messagesSubscription = _supabase
     .channel('public:messages')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
@@ -715,7 +761,6 @@ function initRealtime() {
     })
     .subscribe();
 
-  // 2. Личные сообщения (только для авторизованных)
   if (currentUserId && !myProfile?.isGuest) {
     dmsSubscription = _supabase
       .channel(`user:dms:${currentUserId}`)
