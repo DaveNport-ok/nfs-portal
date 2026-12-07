@@ -8,7 +8,7 @@ A retro-styled community hub and safe-house for street racers, inspired by the i
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/5da40178-2687-473f-8022-3a51559bc7a4" width="48%" alt="Main" />
-  <img src="https://github.com/user-attachments/assets/c1cf6b55-d244-42c7-b2bb-7f7b66a8c4be" width="48" alt="Forum" />
+  <img src="https://github.com/user-attachments/assets/c1cf6b55-d244-42c7-b2bb-7f7b66a8c4be" width="48%" alt="Forum" />
 
 </p>
 <p align="center">
