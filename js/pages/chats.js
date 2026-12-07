@@ -20,10 +20,19 @@ let isLoadingMore = false;
 
 let specialUsers = {};
 let profilesById = {};
+
+// Typing: окремий таймер для кожного userId
+const activeTypers = new Map(); // userId -> { username, timer }
+let localStopTypingTimer = null;
+let lastTypingSentAt = 0;
+
 let selectedFile = null;
 let isSending = false;
 let messagesSubscription = null;
 let dmsSubscription = null;
+let typingRoomChannel = null;
+let isTypingChannelReady = false;
+let presenceWatchInterval = null;
 
 function getLiveUserById(userId, fallbackName = '') {
   if (userId && profilesById[userId]) {
@@ -40,6 +49,238 @@ function getLiveUserById(userId, fallbackName = '') {
     status: 'OFFLINE',
     username: fallbackName || 'Unknown'
   };
+}
+
+/**
+ * Перевірка реального онлайну через window.onlineUsers (який веде widgets.js у global-online)
+ */
+function isRacerActuallyOnline(userId, username = '') {
+  const liveProfile = getLiveUserById(userId, username);
+  const candidates = [username, liveProfile?.username].filter(Boolean);
+
+  if (typeof window.onlineUsers !== 'undefined' && window.onlineUsers) {
+    for (const candidate of candidates) {
+      const exactEntries = window.onlineUsers[candidate];
+      if (Array.isArray(exactEntries) && exactEntries.length > 0) {
+        const latest = exactEntries[exactEntries.length - 1];
+        if (!latest.status || latest.status !== 'OFFLINE') {
+          return true;
+        }
+      }
+
+      const lowerCandidate = candidate.toLowerCase();
+      for (const [key, entries] of Object.entries(window.onlineUsers)) {
+        if (String(key).toLowerCase() === lowerCandidate && Array.isArray(entries) && entries.length > 0) {
+          const latest = entries[entries.length - 1];
+          if (!latest.status || latest.status !== 'OFFLINE') {
+            return true;
+          }
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Оновлення підпису під ніком у шапці чату
+ */
+function updateChatHeaderStatus() {
+  const statusEl = document.getElementById('chatStatus');
+  if (!statusEl) return;
+
+  if (currentChat.type === 'public') {
+    statusEl.textContent = 'PUBLIC FREQUENCY';
+    statusEl.style.color = '';
+    return;
+  }
+
+  const online = isRacerActuallyOnline(currentChat.id, currentChat.title);
+  statusEl.textContent = online ? '● ONLINE · SECURE P2P LINK' : 'OFFLINE · SECURE P2P LINK';
+  statusEl.style.color = online ? '#2ecc71' : '#888';
+}
+
+/**
+ * Періодична синхронізація статусу в шапці та списку ДМ з window.onlineUsers
+ */
+function startPresenceStatusWatcher() {
+  if (presenceWatchInterval) {
+    clearInterval(presenceWatchInterval);
+  }
+
+  let lastSnapshot = JSON.stringify(Object.keys(window.onlineUsers || {}));
+
+  presenceWatchInterval = setInterval(async () => {
+    const currentSnapshot = JSON.stringify(Object.keys(window.onlineUsers || {}));
+    if (currentSnapshot !== lastSnapshot) {
+      lastSnapshot = currentSnapshot;
+      updateChatHeaderStatus();
+      if (!myProfile?.isGuest) {
+        await loadRecentDMs();
+      }
+    } else {
+      updateChatHeaderStatus();
+    }
+  }, 1500);
+}
+
+/**
+ * Унікальна назва каналу для поточної кімнати (global або приватний діалог двох юзерів)
+ */
+function getCurrentTypingChannelName() {
+  if (currentChat.type === 'public') {
+    return 'typing-room:global';
+  }
+  if (!currentUserId || !currentChat.id) return null;
+  const pair = [String(currentUserId), String(currentChat.id)].sort();
+  return `typing-room:dm:${pair[0]}_${pair[1]}`;
+}
+
+function renderTypingIndicator() {
+  const el = document.getElementById('typingIndicator');
+  if (!el) return;
+
+  const names = Array.from(activeTypers.values()).map(item => item.username || 'Racer');
+  if (names.length === 0) {
+    el.textContent = '';
+  } else if (names.length === 1) {
+    el.textContent = `${names[0]} is typing...`;
+  } else if (names.length === 2) {
+    el.textContent = `${names[0]} and ${names[1]} are typing...`;
+  } else {
+    el.textContent = `${names.length} racers are typing...`;
+  }
+}
+
+function setRemoteUserTyping(userId, username, isTyping) {
+  const key = String(userId);
+  const existing = activeTypers.get(key);
+  if (existing?.timer) {
+    clearTimeout(existing.timer);
+  }
+
+  if (!isTyping) {
+    activeTypers.delete(key);
+    renderTypingIndicator();
+    return;
+  }
+
+  const timer = setTimeout(() => {
+    activeTypers.delete(key);
+    renderTypingIndicator();
+  }, 2400);
+
+  activeTypers.set(key, {
+    username: username || 'Racer',
+    timer
+  });
+  renderTypingIndicator();
+}
+
+function clearAllTypingIndicators() {
+  activeTypers.forEach(item => {
+    if (item.timer) clearTimeout(item.timer);
+  });
+  activeTypers.clear();
+  renderTypingIndicator();
+}
+
+/**
+ * Підключення до Broadcast-каналу поточної кімнати для typing
+ */
+function initRoomTypingChannel() {
+  if (typingRoomChannel) {
+    _supabase.removeChannel(typingRoomChannel);
+    typingRoomChannel = null;
+  }
+  isTypingChannelReady = false;
+  clearAllTypingIndicators();
+
+  const channelName = getCurrentTypingChannelName();
+  if (!channelName) return;
+
+  typingRoomChannel = _supabase
+    .channel(channelName, {
+      config: {
+        broadcast: { ack: false, self: false }
+      }
+    })
+    .on('broadcast', { event: 'typing' }, ({ payload }) => {
+      if (!payload || !payload.userId) return;
+      if (currentUserId && String(payload.userId) === String(currentUserId)) return;
+
+      setRemoteUserTyping(payload.userId, payload.username, Boolean(payload.isTyping));
+    })
+    .subscribe(status => {
+      isTypingChannelReady = status === 'SUBSCRIBED';
+      if (status === 'CHANNEL_ERROR') {
+        console.warn('Typing channel error:', channelName);
+      }
+    });
+}
+
+async function sendTypingBroadcast(isTyping) {
+  if (!typingRoomChannel || !isTypingChannelReady || !currentUserId || myProfile?.isGuest) return;
+
+  try {
+    await typingRoomChannel.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: {
+        userId: String(currentUserId),
+        username: myName || myProfile?.username || 'Racer',
+        isTyping: Boolean(isTyping)
+      }
+    });
+  } catch (err) {
+    console.warn('Failed to broadcast typing:', err);
+  }
+}
+
+function handleLocalTypingInput() {
+  if (!currentUserId || myProfile?.isGuest) return;
+
+  const input = document.getElementById('chatInput');
+  const hasText = Boolean(input && input.value.trim().length > 0);
+
+  if (!hasText) {
+    if (localStopTypingTimer) {
+      clearTimeout(localStopTypingTimer);
+      localStopTypingTimer = null;
+    }
+    sendTypingBroadcast(false);
+    return;
+  }
+
+  const now = Date.now();
+  if (now - lastTypingSentAt > 450) {
+    lastTypingSentAt = now;
+    sendTypingBroadcast(true);
+  }
+
+  if (localStopTypingTimer) {
+    clearTimeout(localStopTypingTimer);
+  }
+  localStopTypingTimer = setTimeout(() => {
+    sendTypingBroadcast(false);
+    localStopTypingTimer = null;
+  }, 1800);
+}
+
+function bindTypingEvents() {
+  const input = document.getElementById('chatInput');
+  if (!input || input.dataset.typingBound === '1') return;
+
+  input.dataset.typingBound = '1';
+  input.addEventListener('input', handleLocalTypingInput);
+  input.addEventListener('blur', () => {
+    if (localStopTypingTimer) {
+      clearTimeout(localStopTypingTimer);
+      localStopTypingTimer = null;
+    }
+    sendTypingBroadcast(false);
+  });
 }
 
 window.onload = async () => {
@@ -94,6 +335,9 @@ window.onload = async () => {
     lockChatInputsForGuest();
   }
 
+  bindTypingEvents();
+  startPresenceStatusWatcher();
+
   // Завантажуємо список ролей/профілів та список діалогів
   await fetchSpecialRoles();
   await loadRecentDMs();
@@ -106,11 +350,21 @@ window.onload = async () => {
   if (!myProfile?.isGuest && (targetRacerId || targetRacerName)) {
     await openChatWithRacer({ id: targetRacerId, username: targetRacerName });
   } else {
+    updateChatHeaderStatus();
+    initRoomTypingChannel();
     await loadMessages();
   }
 
   initRealtime();
 };
+
+window.addEventListener('beforeunload', () => {
+  sendTypingBroadcast(false);
+  if (presenceWatchInterval) clearInterval(presenceWatchInterval);
+  if (typingRoomChannel) {
+    _supabase.removeChannel(typingRoomChannel);
+  }
+});
 
 /**
  * Блокування полів вводу для неавторизованих гостей
@@ -200,6 +454,8 @@ async function openChatWithRacer({ id = null, username = null }) {
   if (racer && racer.id !== currentUserId) {
     await switchChat(racer.id, racer.username, 'private');
   } else {
+    updateChatHeaderStatus();
+    initRoomTypingChannel();
     await loadMessages();
   }
 }
@@ -215,6 +471,8 @@ window.switchChat = async (targetId, title, type) => {
     return;
   }
 
+  await sendTypingBroadcast(false);
+
   const liveProfile = type === 'private' ? getLiveUserById(targetId, title) : null;
   const resolvedTitle = liveProfile?.username || title;
 
@@ -223,13 +481,11 @@ window.switchChat = async (targetId, title, type) => {
   hasMoreMessages = false;
 
   const titleEl = document.getElementById('chatWithTitle');
-  const statusEl = document.getElementById('chatStatus');
   if (titleEl) {
     titleEl.innerHTML = `<span class="back-to-chats-btn" onclick="closeMobileChat(event)">&larr; </span>${resolvedTitle}`;
   }
-  if (statusEl) {
-    statusEl.textContent = type === 'public' ? 'PUBLIC FREQUENCY' : 'SECURE P2P LINK';
-  }
+  updateChatHeaderStatus();
+  initRoomTypingChannel();
 
   document.querySelectorAll('.chat-item').forEach(el => el.classList.remove('active'));
   if (type === 'public') {
@@ -323,7 +579,7 @@ async function loadRecentDMs() {
 
     contacts.forEach((val, id) => {
       const active = currentChat.type === 'private' && String(currentChat.id) === String(id);
-      const isOnline = Boolean(typeof onlineUsers !== 'undefined' && onlineUsers[val.name]);
+      const isOnline = isRacerActuallyOnline(id, val.name);
       const borderColor = isOnline ? '#2ecc71' : '#555';
       const safeName = val.name.replace(/'/g, "\\'");
 
@@ -342,6 +598,8 @@ async function loadRecentDMs() {
         </div>
       `;
     });
+
+    updateChatHeaderStatus();
   } catch (err) {
     console.error("Error loading DMs:", err);
   }
@@ -662,6 +920,12 @@ window.doSendMessage = async () => {
 
   if (!text && !selectedFile) return;
 
+  if (localStopTypingTimer) {
+    clearTimeout(localStopTypingTimer);
+    localStopTypingTimer = null;
+  }
+  await sendTypingBroadcast(false);
+
   isSending = true;
   const sendBtn = document.querySelector('.send-btn');
   if (sendBtn) {
@@ -879,6 +1143,9 @@ function initRealtime() {
     .channel('public:messages')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
       if (currentChat.type === 'public') {
+        if (payload.new?.sender_id) {
+          setRemoteUserTyping(payload.new.sender_id, payload.new.sender_name, false);
+        }
         renderMessage(payload.new, true);
       }
     })
@@ -904,6 +1171,9 @@ function initRealtime() {
           (payload.new.sender_id === currentChat.id || payload.new.sender_id === currentUserId);
 
         if (isCurrentDialog) {
+          if (payload.new?.sender_id) {
+            setRemoteUserTyping(payload.new.sender_id, payload.new.sender_name, false);
+          }
           renderMessage(payload.new, true);
           if (payload.new.sender_id === currentChat.id) {
             await _supabase.from('direct_messages').update({ is_read: true }).eq('id', payload.new.id);
