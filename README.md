@@ -10,10 +10,9 @@ A retro-styled community hub and safe-house for street racers, inspired by the i
   <img src="https://github.com/user-attachments/assets/69575517-861e-4009-b396-0e3a32118ba0" width="48%" alt="Main" />
   <img src="https://github.com/user-attachments/assets/c1cf6b55-d244-42c7-b2bb-7f7b66a8c4be" width="48%" alt="Forum" />
 
-</p>
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/e400b30c-8e53-4814-a425-c655f46dc766" width="48%" alt="Leaderboard" />
-  <img src="https://github.com/user-attachments/assets/cdd31ee2-abde-4d43-b00d-7f0188c907ef" width="48%" alt="Profile" />
+  <img src="https://github.com/user-attachments/assets/64d4d83b-e89d-4cd8-8798-8075cb5279b2" width="48%" alt="Leaderboard" />
+  <img src="https://github.com/user-attachments/assets/744e4586-0094-4cb3-bc62-fd8bf9ae2138" width="48%" alt="Profile" />
 </p>
 
 ---
