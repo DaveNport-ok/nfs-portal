@@ -1,14 +1,36 @@
-# NFS Portal
-
-A retro-styled community hub and safe-house for street racers, inspired by the iconic aesthetic of **Need for Speed: Most Wanted (2005)**. Built with vanilla web technologies and powered by Supabase Realtime.
+<div align="center">
+  <h1>NFS Portal</h1>
+  <p>
+    A retro-styled community hub, inspired by the iconic aesthetic of <strong>Need for Speed: Most Wanted (2005)</strong>.<br />
+    Built with vanilla web technologies and powered by Supabase Realtime.
+  </p>
+  <p>
+    <a href="https://davenport-ok.github.io/nfs-portal"><strong>🚀 Launch NFS Portal</strong></a>
+    ·
+    <a href="#about-the-project">About</a>
+    ·
+    <a href="#screenshots">Screenshots</a>
+    ·
+    <a href="#features">Features</a>
+    ·
+    <a href="#tech-stack">Tech Stack</a>
+  </p>
+</div>
 
 ---
 
-## Screenshots for instance:
+## About the Project
+
+**NFS Portal** is a full-stack community platform designed for racing enthusiasts, capturing the classic mid-2000s street racing atmosphere without heavy frontend frameworks. Visitors can browse leaderboards, garages, and forum threads in read-only guest mode, while registered racers get live DMs, profile customization, and real-time friend activity tracking.
+
+---
+
+## Screenshots
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/69575517-861e-4009-b396-0e3a32118ba0" width="48%" alt="Main" />
   <img src="https://github.com/user-attachments/assets/c1cf6b55-d244-42c7-b2bb-7f7b66a8c4be" width="48%" alt="Forum" />
+</p>
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/64d4d83b-e89d-4cd8-8798-8075cb5279b2" width="48%" alt="Leaderboard" />
