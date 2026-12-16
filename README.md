@@ -19,13 +19,13 @@
 
 ---
 
-## About the Project
+<h2 align="center">About the Project</h2>
 
 **NFS Portal** is a full-stack community platform designed for racing enthusiasts, capturing the classic mid-2000s street racing atmosphere without heavy frontend frameworks. Visitors can browse leaderboards, garages, and forum threads in read-only guest mode, while registered racers get live DMs, profile customization, and real-time friend activity tracking.
 
 ---
 
-## Screenshots
+<h2 align="center">Screenshots</h2>
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/69575517-861e-4009-b396-0e3a32118ba0" width="48%" alt="Main" />
@@ -39,7 +39,7 @@
 
 ---
 
-## Features
+<h2 align="center">Features</h2>
 
 - **Leaderboard:** Dynamic driver ratings, custom ranks, and a signature glowing frame for the #1 racer.
 - **Racer Profiles & Garage:** Showcase personal rides, customize profile bio, choose frames.
@@ -51,7 +51,7 @@
 
 ---
 
-## Tech Stack
+<h2 align="center">Tech Stack</h2>
 
 - **Frontend:** HTML5, CSS3, JavaScript
 - **Backend as a Service:** [Supabase](https://supabase.com/)
@@ -62,6 +62,8 @@
 
 ---
 
-## Get started
+<h2 align="center">Get Started</h2>
 
-👉 **[Launch NFS Portal](https://davenport-ok.github.io/nfs-portal)**
+<p align="center">
+  👉 <a href="https://davenport-ok.github.io/nfs-portal"><strong>Launch NFS Portal</strong></a>
+</p>
