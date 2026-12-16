@@ -1,19 +1,28 @@
 // js/widgets.js
 
-// Глобальный объект для хранения пользователей онлайн
 window.onlineUsers = {};
-// Таймер для предотвращения скачков счетчика "0 -> 1"
 let globalOnlineDebounceTimer = null;
 
+const WIDGET_DEFAULT_AVATAR = window.DEFAULT_AVATAR_SVG || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 34 34'%3E%3Crect width='34' height='34' fill='%231a1a1a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23f1c40f' font-family='monospace' font-size='14' font-weight='bold'%3ED%3C/text%3E%3C/svg%3E";
+const WIDGET_GUEST_AVATAR = window.GUEST_AVATAR_SVG || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 34 34'%3E%3Crect width='34' height='34' fill='%231a1a1a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23888' font-family='monospace' font-size='14' font-weight='bold'%3EG%3C/text%3E%3C/svg%3E";
+
 /**
- - Проверка, является ли текущий пользователь гостем
+ * Проверка, является ли текущая страница страницей ошибки
+ */
+function isErrorPage() {
+  return document.body?.classList.contains('error-404-page') ||
+    window.location.pathname.includes('error.html');
+}
+
+/**
+ * Проверка, является ли текущий пользователь гостем
  */
 window.isGuestUser = function() {
   return !window.myProfile || window.myProfile.isGuest === true || !window.myProfile.id;
 };
 
 /**
- - Обертка для защиты действий (кнопки, отправка форм и т.д.)
+ * Обертка для защиты действий (кнопки, отправка форм и т.д.)
  */
 window.requireAuth = function(actionCallback, message = "This action is available for authorized drivers only.") {
   if (window.isGuestUser()) {
@@ -51,10 +60,10 @@ window.requireAuth = function(actionCallback, message = "This action is availabl
 };
 
 /**
- - Блокировка полей ввода для гостей на страницах
+ * Блокировка полей ввода для гостей на страницах
  */
 window.applyGuestRestrictions = function() {
-  if (!window.isGuestUser()) return;
+  if (!window.isGuestUser() || isErrorPage()) return;
 
   const elementsToLock = document.querySelectorAll(
     'textarea:not([data-allow-guest]), input[type="text"]:not([data-allow-guest]), form button[type="submit"]:not([data-allow-guest])'
@@ -77,7 +86,7 @@ window.applyGuestRestrictions = function() {
 };
 
 /**
- - Форматирование времени последнего визита
+ * Форматирование времени последнего визита
  */
 window.formatLastSeen = function(dateString) {
   if (!dateString) return "a long time ago";
@@ -94,7 +103,7 @@ window.formatLastSeen = function(dateString) {
 };
 
 /**
- - Обновление плашки пользователя в нижнем баре
+ * Обновление плашки пользователя в нижнем баре
  */
 function updateFooterUserBadge(profile) {
   const badgeEl = document.getElementById('footerUserBadge');
@@ -120,41 +129,55 @@ function updateFooterUserBadge(profile) {
 }
 
 /**
- - Инициализация онлайн-статуса и глобальных каналов (С ОПТИМИЗАЦИЕЙ СКАЧКОВ)
+ * Безопасный поиск пользователя в Presence по имени (без учета регистра)
+ */
+function findUserPresence(username) {
+  if (!username || !window.onlineUsers) return null;
+  const target = username.toLowerCase();
+
+  for (const [key, entries] of Object.entries(window.onlineUsers)) {
+    if (key.toLowerCase() === target && Array.isArray(entries) && entries.length > 0) {
+      return entries[entries.length - 1];
+    }
+  }
+  return null;
+}
+
+/**
+ * Инициализация онлайн-статуса и глобальных каналов
  */
 window.initGlobalStatus = async function(supabaseClient, profile) {
   if (!supabaseClient) return;
 
   const isGuest = !profile || profile.isGuest === true || !profile.id;
 
-  // Формируем безопасный глобальный профиль
   if (isGuest) {
     window.myProfile = {
       id: null,
       username: profile?.username || ('Guest_' + Math.random().toString(36).substring(2, 6)),
       isGuest: true,
       status: 'GUEST',
-      avatar_url: 'https://via.placeholder.com/34?text=G'
+      avatar_url: WIDGET_GUEST_AVATAR
     };
   } else {
     window.myProfile = profile;
   }
 
-  // Обновляем футер
   updateFooterUserBadge(window.myProfile);
 
   const currentPage = window.location.pathname.split("/").pop() || 'index.html';
   const footerOnline = document.getElementById('footerOnline');
 
-  // 1. Мгновенное отображение кэшированного онлайна (чтобы не было мигания 0 -> 1)
+  // Мгновенное отображение кэшированного онлайна
   const cachedGlobalOnline = sessionStorage.getItem('last_global_online_count');
   if (footerOnline && cachedGlobalOnline !== null) {
     footerOnline.innerText = cachedGlobalOnline;
   }
 
-  // Удаляем старый канал перед созданием нового (при SPA переходах)
+  // Удаляем старый канал Presence перед созданием нового
   if (window.globalStatusChannel) {
-    supabaseClient.removeChannel(window.globalStatusChannel);
+    await supabaseClient.removeChannel(window.globalStatusChannel);
+    window.globalStatusChannel = null;
   }
 
   const statusChannel = supabaseClient.channel('global-online', {
@@ -167,7 +190,6 @@ window.initGlobalStatus = async function(supabaseClient, profile) {
 
   window.globalStatusChannel = statusChannel;
 
-  // Обработка синхронизации Presence
   statusChannel.on('presence', { event: 'sync' }, () => {
     window.onlineUsers = statusChannel.presenceState();
     const currentCount = Object.keys(window.onlineUsers).length;
@@ -175,12 +197,11 @@ window.initGlobalStatus = async function(supabaseClient, profile) {
     sessionStorage.setItem('last_global_online_count', currentCount);
 
     if (footerOnline) {
-      // Защита от просадки до нуля при переходе между страницами
       if (currentCount === 0) {
         if (globalOnlineDebounceTimer) clearTimeout(globalOnlineDebounceTimer);
         globalOnlineDebounceTimer = setTimeout(() => {
           footerOnline.innerText = '0';
-        }, 1500); // Ждем 1.5 сек перед тем как показать "0"
+        }, 1500);
       } else {
         if (globalOnlineDebounceTimer) {
           clearTimeout(globalOnlineDebounceTimer);
@@ -212,11 +233,11 @@ window.initGlobalStatus = async function(supabaseClient, profile) {
     });
   };
 
-  // Виджет друзей Steam
+  // Виджет друзей Steam (скрываем в чатах, темах и на страницах ошибок)
   const isChatPage = window.location.pathname.includes('chats.html');
   const isTopicPage = window.location.pathname.includes('topic.html');
 
-  if (!isChatPage && !isTopicPage) {
+  if (!isChatPage && !isTopicPage && !isErrorPage()) {
     injectSteamFriendsWidget(supabaseClient, window.myProfile);
   }
 
@@ -236,7 +257,6 @@ window.initGlobalStatus = async function(supabaseClient, profile) {
         await window.trackMyStatus(savedStatus);
 
         const now = new Date().toISOString();
-        // Дублируем статус в БД
         await supabaseClient
           .from('profiles')
           .update({ status: savedStatus, last_seen: now })
@@ -249,10 +269,14 @@ window.initGlobalStatus = async function(supabaseClient, profile) {
     }
   });
 
-  // Слушатель личных сообщений (только для авторизованных)
+  // Слушатель личных сообщений (с правильной очисткой предыдущей подписки)
   if (!isGuest && window.myProfile.id) {
-    supabaseClient.removeChannel(supabaseClient.channel('global-audio-messages'));
-    supabaseClient.channel('global-audio-messages')
+    if (window.globalAudioChannel) {
+      await supabaseClient.removeChannel(window.globalAudioChannel);
+      window.globalAudioChannel = null;
+    }
+
+    window.globalAudioChannel = supabaseClient.channel(`global-audio-messages-${window.myProfile.id}`)
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',
@@ -269,76 +293,83 @@ window.initGlobalStatus = async function(supabaseClient, profile) {
       .subscribe();
   }
 
-  // Перехват новостей от Davenport (доступен всем, включая гостей)
-  supabaseClient.removeChannel(supabaseClient.channel('global-announcements'));
-  supabaseClient.channel('global-announcements')
-    .on('postgres_changes', {
-      event: 'INSERT',
-      schema: 'public',
-      table: 'forum_topics'
-    }, async (payload) => {
-      const newTopic = payload.new;
+  // Перехват новостей от Davenport (без дублирования каналов)
+  if (!isErrorPage()) {
+    if (window.globalAnnouncementsChannel) {
+      await supabaseClient.removeChannel(window.globalAnnouncementsChannel);
+      window.globalAnnouncementsChannel = null;
+    }
 
-      if (newTopic.author_name === 'Davenport') {
-        const oldBanner = document.getElementById('nfsGlobalTopBanner');
-        if (oldBanner) oldBanner.remove();
+    window.globalAnnouncementsChannel = supabaseClient.channel('global-announcements')
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'forum_topics'
+      }, async (payload) => {
+        const newTopic = payload.new;
 
-        const banner = document.createElement('div');
-        banner.id = 'nfsGlobalTopBanner';
-        banner.style.cssText = `
-          position: fixed; top: 0; left: 0; width: 100%;
-          background: linear-gradient(180deg, #111113 0%, #050506 100%);
-          border-bottom: 2px solid var(--nfs-yellow, #f1c40f);
-          box-shadow: 0 4px 15px rgba(0, 0, 0, 0.8); color: #fff;
-          z-index: 99999; padding: 10px 20px; box-sizing: border-box;
-          display: flex; justify-content: space-between; align-items: center;
-          font-family: 'Courier New', Courier, monospace; font-size: 0.9rem;
-          animation: slideDownNfsBanner 0.4s ease-out forwards;
-        `;
+        if (newTopic.author_name === 'Davenport') {
+          const oldBanner = document.getElementById('nfsGlobalTopBanner');
+          if (oldBanner) oldBanner.remove();
 
-        banner.innerHTML = `
-        <div style="display: flex; align-items: center; gap: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-right: 20px;">
-          <div style="position: relative; width: 10px; height: 10px; flex-shrink: 0; display: inline-block;">
-            <span class="nfs-live-dot" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: #ff3333; border-radius: 50%; will-change: opacity; animation: nfsPulseRed 0.8s infinite alternate; z-index: 2;"></span>
-            <span class="nfs-live-dot" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: #ff3333; border-radius: 50%; filter: blur(4px); will-change: opacity; animation: nfsPulseRed 0.8s infinite alternate; z-index: 1;"></span>
+          const banner = document.createElement('div');
+          banner.id = 'nfsGlobalTopBanner';
+          banner.style.cssText = `
+            position: fixed; top: 0; left: 0; width: 100%;
+            background: linear-gradient(180deg, #111113 0%, #050506 100%);
+            border-bottom: 2px solid var(--nfs-yellow, #f1c40f);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.8); color: #fff;
+            z-index: 99999; padding: 10px 20px; box-sizing: border-box;
+            display: flex; justify-content: space-between; align-items: center;
+            font-family: 'Courier New', Courier, monospace; font-size: 0.9rem;
+            animation: slideDownNfsBanner 0.4s ease-out forwards;
+          `;
+
+          banner.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-right: 20px;">
+            <div style="position: relative; width: 10px; height: 10px; flex-shrink: 0; display: inline-block;">
+              <span class="nfs-live-dot" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: #ff3333; border-radius: 50%; will-change: opacity; animation: nfsPulseRed 0.8s infinite alternate; z-index: 2;"></span>
+              <span class="nfs-live-dot" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: #ff3333; border-radius: 50%; filter: blur(4px); will-change: opacity; animation: nfsPulseRed 0.8s infinite alternate; z-index: 1;"></span>
+            </div>
+
+            <span class="nfs-font" style="color: var(--nfs-yellow, #f1c40f); font-weight: bold; letter-spacing: 1px; flex-shrink: 0;">
+              NEWS:
+            </span>
+            <span style="font-weight: bold; color: #fff;">${newTopic.title}</span>
+            <span style="color: #aaa; text-overflow: ellipsis; overflow: hidden;">— ${newTopic.content.substring(0, 100)}${newTopic.content.length > 100 ? '...' : ''}</span>
           </div>
-
-          <span class="nfs-font" style="color: var(--nfs-yellow, #f1c40f); font-weight: bold; letter-spacing: 1px; flex-shrink: 0;">
-            NEWS:
-          </span>
-          <span style="font-weight: bold; color: #fff;">${newTopic.title}</span>
-          <span style="color: #aaa; text-overflow: ellipsis; overflow: hidden;">— ${newTopic.content.substring(0, 100)}${newTopic.content.length > 100 ? '...' : ''}</span>
-        </div>
-        <div style="display: flex; align-items: center; gap: 15px; flex-shrink: 0;">
-          <a href="topic.html?id=${newTopic.id}" class="nfs-font" style="color: var(--nfs-yellow, #f1c40f); text-decoration: none; font-weight: bold; font-size: 0.8rem; border: 1px solid var(--nfs-yellow, #f1c40f); padding: 4px 10px; transition: 0.2s;" onmouseover="this.style.background='var(--nfs-yellow, #f1c40f)'; this.style.color='#000';" onmouseout="this.style.background='transparent'; this.style.color='var(--nfs-yellow, #f1c40f)';">
-            OPEN
-          </a>
-          <span onclick="document.getElementById('nfsGlobalTopBanner').remove()" style="color: #ff4444; cursor: pointer; font-weight: bold; font-size: 1.1rem; padding: 0 5px;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#ff4444'">
-            ×
-          </span>
-        </div>
-      `;
-
-        if (!document.getElementById('nfsBannerAnimation')) {
-          const style = document.createElement('style');
-          style.id = 'nfsBannerAnimation';
-          style.innerHTML = `
-          @keyframes slideDownNfsBanner { from { transform: translateY(-100%); } to { transform: translateY(0); } }
-          @keyframes nfsPulseRed { from { opacity: 0.2; } to { opacity: 1; } }
-          body { transition: padding-top 0.4s ease-out; }
+          <div style="display: flex; align-items: center; gap: 15px; flex-shrink: 0;">
+            <a href="topic.html?id=${newTopic.id}" class="nfs-font" style="color: var(--nfs-yellow, #f1c40f); text-decoration: none; font-weight: bold; font-size: 0.8rem; border: 1px solid var(--nfs-yellow, #f1c40f); padding: 4px 10px; transition: 0.2s;" onmouseover="this.style.background='var(--nfs-yellow, #f1c40f)'; this.style.color='#000';" onmouseout="this.style.background='transparent'; this.style.color='var(--nfs-yellow, #f1c40f)';">
+              OPEN
+            </a>
+            <span onclick="this.closest('#nfsGlobalTopBanner')?.remove()" style="color: #ff4444; cursor: pointer; font-weight: bold; font-size: 1.1rem; padding: 0 5px;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#ff4444'">
+              ×
+            </span>
+          </div>
         `;
-          document.head.appendChild(style);
+
+          if (!document.getElementById('nfsBannerAnimation')) {
+            const style = document.createElement('style');
+            style.id = 'nfsBannerAnimation';
+            style.textContent = `
+            @keyframes slideDownNfsBanner { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+            @keyframes nfsPulseRed { from { opacity: 0.2; } to { opacity: 1; } }
+            body { transition: padding-top 0.4s ease-out; }
+          `;
+            document.head.appendChild(style);
+          }
+
+          document.body.appendChild(banner);
         }
+      })
+      .subscribe();
+  }
 
-        document.body.appendChild(banner);
-      }
-    })
-    .subscribe();
-
-  // Отслеживание ухода со страницы (только для авторизованных)
-  if (!isGuest && window.myProfile.id) {
+  // Отслеживание ухода со страницы (вешаем слушатель только один раз)
+  if (!isGuest && window.myProfile.id && !window._visibilityListenerAttached) {
+    window._visibilityListenerAttached = true;
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
+      if (document.visibilityState === 'hidden' && window.myProfile?.id && !window.myProfile?.isGuest) {
         const now = new Date().toISOString();
         supabaseClient
           .from('profiles')
@@ -349,49 +380,51 @@ window.initGlobalStatus = async function(supabaseClient, profile) {
     });
   }
 
-  // Применяем блокировку полей ввода для гостей
   window.applyGuestRestrictions();
 };
 
 /**
- - Виджет друзей Steam
+ * Виджет друзей Steam
  */
 function injectSteamFriendsWidget(supabaseClient, myProfile) {
   if (!supabaseClient || !myProfile) return;
   if (document.getElementById('steamFriendsWin')) return;
 
-  const style = document.createElement('style');
-  style.innerHTML = `
-    .steam-friends-toggle-btn {
-      position: fixed; bottom: 55px; right: 20px; background: #0a0a0a; color: #96a6b6;
-      border: 1px solid #cca609; padding: 4px 12px; font-size: 0.75rem; font-weight: bold;
-      text-transform: uppercase; letter-spacing: 1px; cursor: pointer; z-index: 2001;
-      box-shadow: 0 0 10px rgba(0,0,0,0.5); transition: 0.2s; display: inline-flex; align-items: center; gap: 6px;
-    }
-    .steam-friends-window {
-      display: none; position: fixed; bottom: 90px; right: 20px; width: 280px; height: 380px;
-      background: #0a0a0a; border: 1px solid #cca609; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
-      z-index: 2000; font-family: 'Segoe UI', Arial, sans-serif; display: flex; flex-direction: column;
-    }
-    .steam-friends-header {
-      background: #171a21; padding: 10px 15px; font-size: 0.8rem; font-weight: bold;
-      color: #fff; letter-spacing: 1px; text-transform: uppercase; border-bottom: 1px solid #233c51;
-    }
-    .steam-friends-body { flex-grow: 1; overflow-y: auto; padding: 10px 15px; }
-    .steam-cat-title { font-size: 0.75rem; color: #67c1f5; margin: 15px 0 8px 0; text-transform: uppercase; letter-spacing: 0.5px; }
-    .steam-cat-title:first-child { margin-top: 0; }
-    .steam-friend-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; cursor: pointer; transition: 0.1s; }
-    .steam-friend-row:hover { background: rgba(255, 255, 255, 0.03); }
-    .steam-friend-avatar { width: 34px; height: 34px; object-fit: cover; border: 2px solid #555; }
-    .steam-border-online { border-color: #57cbde !important; }
-    .steam-border-offline { border-color: rgba(255,255,255,0.1) !important; }
-    .steam-friend-info { display: flex; flex-direction: column; line-height: 1.2; overflow: hidden; }
-    .steam-friend-name { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .steam-text-online { color: #57cbde; }
-    .steam-text-offline { color: #8f98a0; }
-    .steam-friend-status-text { font-size: 0.7rem; }
-  `;
-  document.head.appendChild(style);
+  if (!document.getElementById('steamFriendsWidgetStyles')) {
+    const style = document.createElement('style');
+    style.id = 'steamFriendsWidgetStyles';
+    style.textContent = `
+      .steam-friends-toggle-btn {
+        position: fixed; bottom: 55px; right: 20px; background: #0a0a0a; color: #96a6b6;
+        border: 1px solid #cca609; padding: 4px 12px; font-size: 0.75rem; font-weight: bold;
+        text-transform: uppercase; letter-spacing: 1px; cursor: pointer; z-index: 2001;
+        box-shadow: 0 0 10px rgba(0,0,0,0.5); transition: 0.2s; display: inline-flex; align-items: center; gap: 6px;
+      }
+      .steam-friends-window {
+        display: none; position: fixed; bottom: 90px; right: 20px; width: 280px; height: 380px;
+        background: #0a0a0a; border: 1px solid #cca609; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+        z-index: 2000; font-family: 'Segoe UI', Arial, sans-serif; flex-direction: column;
+      }
+      .steam-friends-header {
+        background: #171a21; padding: 10px 15px; font-size: 0.8rem; font-weight: bold;
+        color: #fff; letter-spacing: 1px; text-transform: uppercase; border-bottom: 1px solid #233c51;
+      }
+      .steam-friends-body { flex-grow: 1; overflow-y: auto; padding: 10px 15px; }
+      .steam-cat-title { font-size: 0.75rem; color: #67c1f5; margin: 15px 0 8px 0; text-transform: uppercase; letter-spacing: 0.5px; }
+      .steam-cat-title:first-child { margin-top: 0; }
+      .steam-friend-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; cursor: pointer; transition: 0.1s; }
+      .steam-friend-row:hover { background: rgba(255, 255, 255, 0.03); }
+      .steam-friend-avatar { width: 34px; height: 34px; object-fit: cover; border: 2px solid #555; }
+      .steam-border-online { border-color: #57cbde !important; }
+      .steam-border-offline { border-color: rgba(255,255,255,0.1) !important; }
+      .steam-friend-info { display: flex; flex-direction: column; line-height: 1.2; overflow: hidden; }
+      .steam-friend-name { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .steam-text-online { color: #57cbde; }
+      .steam-text-offline { color: #8f98a0; }
+      .steam-friend-status-text { font-size: 0.7rem; }
+    `;
+    document.head.appendChild(style);
+  }
 
   const btn = document.createElement('button');
   btn.className = 'steam-friends-toggle-btn';
@@ -459,7 +492,7 @@ async function refreshSteamFriendsList(supabaseClient, myProfile) {
     return;
   }
 
-  const friendIds = friendships.map(f => f.sender_id === myProfile.id ? f.receiver_id : f.sender_id);
+  const friendIds = [...new Set(friendships.map(f => f.sender_id === myProfile.id ? f.receiver_id : f.sender_id))];
 
   const { data: profiles } = await supabaseClient.from('profiles')
     .select('id, username, avatar_url, status, last_seen')
@@ -474,25 +507,24 @@ async function refreshSteamFriendsList(supabaseClient, myProfile) {
   let offlineCount = 0;
 
   profiles.forEach(friend => {
-    const presence = (typeof window.onlineUsers !== 'undefined' && window.onlineUsers[friend.username]) ? window.onlineUsers[friend.username] : null;
+    const presence = findUserPresence(friend.username);
+    const presenceStatus = presence?.status?.toUpperCase();
+    const isOnline = !!presence && presenceStatus !== 'OFFLINE' && presenceStatus !== 'INVISIBLE';
 
-    let isOnline = !!presence;
-    let dotColorClass = 'steam-text-offline';
-    let borderClass = 'steam-border-offline';
+    const avatarSrc = friend.avatar_url || WIDGET_DEFAULT_AVATAR;
 
     if (isOnline) {
-      const avatarSrc = friend.avatar_url || 'https://via.placeholder.com/34';
-
       onlineCount++;
-      dotColorClass = 'steam-text-online';
-      borderClass = 'steam-border-online';
+      const statusLabel = (presenceStatus && presenceStatus !== 'ONLINE')
+        ? presenceStatus.charAt(0) + presenceStatus.slice(1).toLowerCase()
+        : 'Online';
 
       onlineHTML += `
         <div class="steam-friend-row" onclick="window.location.href='profile.html?u=${friend.username}'">
-          <img src="${avatarSrc}" class="steam-friend-avatar ${borderClass}">
+          <img src="${avatarSrc}" class="steam-friend-avatar steam-border-online">
           <div class="steam-friend-info">
-            <span class="steam-friend-name ${dotColorClass}">${friend.username}</span>
-            <span class="steam-friend-status-text ${dotColorClass}">Online</span>
+            <span class="steam-friend-name steam-text-online">${friend.username}</span>
+            <span class="steam-friend-status-text steam-text-online">${statusLabel}</span>
           </div>
         </div>
       `;
@@ -503,31 +535,25 @@ async function refreshSteamFriendsList(supabaseClient, myProfile) {
         lastSeenText = `Last online ${window.formatLastSeen(friend.last_seen)}`;
       }
 
-      const avatarSrc = friend.avatar_url || 'https://via.placeholder.com/34';
-
       offlineHTML += `
         <div class="steam-friend-row" onclick="window.location.href='profile.html?u=${friend.username}'" style="opacity: 0.6;">
-          <img src="${avatarSrc}" class="steam-friend-avatar ${borderClass}">
+          <img src="${avatarSrc}" class="steam-friend-avatar steam-border-offline">
           <div class="steam-friend-info">
-            <span class="steam-friend-name ${dotColorClass}">${friend.username}</span>
-            <span class="steam-friend-status-text ${dotColorClass}">${lastSeenText}</span>
+            <span class="steam-friend-name steam-text-offline">${friend.username}</span>
+            <span class="steam-friend-status-text steam-text-offline">${lastSeenText}</span>
           </div>
         </div>
       `;
     }
   });
 
-  let finalHTML = '';
-
-  finalHTML += `
+  body.innerHTML = `
     <div class="steam-cat-title">Online Friends (${onlineCount})</div>
     ${onlineHTML || '<p style="color:#444; font-size:0.75rem; margin-left:5px;">There is no one online</p>'}
 
     <div class="steam-cat-title" style="margin-top:20px;">Offline (${offlineCount})</div>
     ${offlineHTML || '<p style="color:#444; font-size:0.75rem; margin-left:5px;">The list is empty</p>'}
   `;
-
-  body.innerHTML = finalHTML;
 }
 
 window.updateSteamFriendsWidgetOnly = function () {
@@ -536,4 +562,3 @@ window.updateSteamFriendsWidgetOnly = function () {
     refreshSteamFriendsList(_supabase, window.myProfile);
   }
 };
-

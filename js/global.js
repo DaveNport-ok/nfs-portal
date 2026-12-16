@@ -3,6 +3,22 @@ import { _supabase } from './config.js';
 
 window.currentActiveTicketId = null;
 
+// Встроенная надежная заглушка для аватарок вместо нестабильного via.placeholder.com
+const DEFAULT_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 34 34'%3E%3Crect width='34' height='34' fill='%231a1a1a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23f1c40f' font-family='monospace' font-size='14' font-weight='bold'%3ED%3C/text%3E%3C/svg%3E";
+const GUEST_AVATAR_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 34 34'%3E%3Crect width='34' height='34' fill='%231a1a1a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23888' font-family='monospace' font-size='14' font-weight='bold'%3EG%3C/text%3E%3C/svg%3E";
+
+window.DEFAULT_AVATAR_SVG = DEFAULT_AVATAR_SVG;
+window.GUEST_AVATAR_SVG = GUEST_AVATAR_SVG;
+
+/**
+ * Универсальный переход на страницу ошибок (error.html?code=...)
+ */
+window.goToErrorPage = function(code = '404') {
+  const allowedCodes = ['401', '403', '404', '500', '503'];
+  const safeCode = allowedCodes.includes(String(code)) ? String(code) : '404';
+  window.location.href = `error.html?code=${safeCode}`;
+};
+
 /**
  * Вспомогательная функция для стандартизации сообщений SweetAlert2
  */
@@ -45,7 +61,7 @@ window.loadLatestAnnouncement = async function() {
   const descEl = document.getElementById('homeWelcomeDesc');
   const linkEl = document.getElementById('homeTopicLink');
 
-  if (!titleEl && !descEl) return; // Если это не главная страница, выходим
+  if (!titleEl && !descEl) return; // Если это не главная страница, выходим без лишнего запроса
 
   const { data, error } = await _supabase
     .from('forum_topics')
@@ -57,11 +73,9 @@ window.loadLatestAnnouncement = async function() {
   if (!error && data) {
     if (titleEl) titleEl.innerText = data.title;
     if (descEl) {
-      // Делаем превью текста, если он слишком длинный для главной, либо выводим целиком
       const rawContent = data.content || '';
       descEl.innerText = rawContent.length > 250 ? rawContent.substring(0, 250) + '...' : rawContent;
     }
-    // Динамически меняем ссылку кнопки на конкретную тему форума
     if (linkEl) {
       linkEl.href = `topic.html?id=${data.id}`;
     }
@@ -100,7 +114,7 @@ window.handleLogout = async function() {
   const userId = typeof user === 'object' ? user?.id : user;
 
   sessionStorage.removeItem('myProfile');
-  sessionStorage.removeItem('last_global_online_count'); // Очищаем кэш онлайна
+  sessionStorage.removeItem('last_global_online_count');
   localStorage.removeItem('driver_status');
 
   if (userId && typeof _supabase !== 'undefined' && !user?.isGuest) {
@@ -189,7 +203,6 @@ window.updateFriendNotifications = async function() {
           </div>
         </div>`;
     }).join('');
-
   } else {
     countEl.style.display = 'none';
     const textNoReq = (typeof translations !== 'undefined' && translations[currentLang]?.['no_requests'])
@@ -225,18 +238,26 @@ window.respondFriend = async function(reqId, status) {
       await _supabase.from('notifications').delete().eq('id', reqId);
     }
     await window.updateFriendNotifications();
+    if (typeof window.updateSteamFriendsWidgetOnly === 'function') {
+      window.updateSteamFriendsWidgetOnly();
+    }
   } catch (err) {
     console.error('Error responding to friend req:', err);
   }
 };
 
 /**
- * Подключение Realtime для уведомлений
+ * Подключение Realtime для уведомлений (с очисткой старого канала)
  */
-function setupNotificationsRealtime(userId) {
+async function setupNotificationsRealtime(userId) {
   if (!userId || typeof _supabase === 'undefined') return;
 
-  _supabase
+  if (window.notificationsChannel) {
+    await _supabase.removeChannel(window.notificationsChannel);
+    window.notificationsChannel = null;
+  }
+
+  window.notificationsChannel = _supabase
     .channel(`notifications-realtime-${userId}`)
     .on('postgres_changes', {
       event: '*',
@@ -274,11 +295,12 @@ window.openSupportModal = async function() {
   if (overlay) overlay.style.display = 'block';
   if (modal) modal.style.display = 'block';
 
-  if (typeof _supabase !== 'undefined') {
+  // Обновляем статус прочтения только если реально есть активный тикет
+  if (typeof _supabase !== 'undefined' && window.currentActiveTicketId) {
     await _supabase
       .from('support_tickets')
       .update({ is_read: true })
-      .eq('user_id', profile.id)
+      .eq('id', window.currentActiveTicketId)
       .eq('status', 'resolved');
 
     const badge = document.getElementById('supportAlertBadge');
@@ -522,7 +544,7 @@ window.openModal = async function() {
 document.addEventListener('DOMContentLoaded', async () => {
   if (typeof _supabase === 'undefined') return;
 
-  // Всегда пытаемся подгрузить свежее объявление на главную страницу (для гостей и авторизованных)
+  // Подгружаем объявление (внутри уже есть проверка наличия элементов главной страницы)
   await window.loadLatestAnnouncement();
 
   try {
@@ -557,7 +579,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         username: 'Guest_' + Math.random().toString(36).substring(2, 6),
         isGuest: true,
         status: 'GUEST',
-        avatar_url: 'https://via.placeholder.com/34?text=G'
+        avatar_url: GUEST_AVATAR_SVG
       };
       window.currentUserId = null;
 
@@ -585,13 +607,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.initGlobalStatus(_supabase, profile);
       }
 
-      // 4. Безопасный и параллельный запуск всех фоновых задач (включая обновление объявления)
+      // 4. Безопасный и параллельный запуск фоновых задач
       Promise.allSettled([
         window.checkDailyBonus(profile),
         window.updateGlobalMsgBadge(_supabase, profile.id),
         window.updateFriendNotifications(),
-        window.checkAdminReplies(),
-        window.loadLatestAnnouncement()
+        window.checkAdminReplies()
       ]);
 
       setupNotificationsRealtime(profile.id);
