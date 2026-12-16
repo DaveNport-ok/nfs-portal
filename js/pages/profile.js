@@ -8,6 +8,15 @@ window.currentUserId = null;
 window.myProfile = null;
 window.profileData = null;
 
+const FALLBACK_GUEST_AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 34 34'%3E%3Crect width='34' height='34' fill='%231a1a1a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23888' font-family='monospace' font-size='14' font-weight='bold'%3EG%3C/text%3E%3C/svg%3E";
+
+function applyPlainFont(el) {
+  if (!el) return;
+  el.style.fontFamily = 'Arial, Helvetica, sans-serif';
+  el.style.fontStyle = 'normal';
+  el.style.letterSpacing = 'normal';
+}
+
 window.onload = async () => {
   const { data: { user } } = await _supabase.auth.getUser();
 
@@ -29,7 +38,10 @@ window.onload = async () => {
       if (typeof window.trackMyStatus === 'function') await window.trackMyStatus(savedStatus);
 
       const nickEl = document.getElementById('displayNick');
-      if (nickEl) nickEl.innerText = me.username;
+      if (nickEl) {
+        nickEl.innerText = me.username;
+        applyPlainFont(nickEl);
+      }
       if (typeof updateFriendNotifications === 'function') updateFriendNotifications();
       if (typeof initGlobalStatus === 'function') initGlobalStatus(_supabase, me);
       if (typeof updateGlobalMsgBadge === 'function') updateGlobalMsgBadge(_supabase, me.id);
@@ -58,13 +70,14 @@ window.onload = async () => {
       username: 'Guest_' + Math.random().toString(36).substring(2, 6),
       isGuest: true,
       status: 'GUEST',
-      avatar_url: 'https://via.placeholder.com/34?text=G'
+      avatar_url: window.GUEST_AVATAR_SVG || FALLBACK_GUEST_AVATAR
     };
 
     const nickEl = document.getElementById('displayNick');
     if (nickEl) {
       nickEl.innerText = 'GUEST';
       nickEl.style.color = '#888';
+      applyPlainFont(nickEl);
     }
 
     if (typeof initGlobalStatus === 'function') initGlobalStatus(_supabase, null);
@@ -117,6 +130,7 @@ function renderGuestSelfProfile() {
   if (nameEl) {
     nameEl.innerText = "GUEST DRIVER";
     nameEl.classList.remove('admin-glow', 'vip-glow');
+    applyPlainFont(nameEl);
   }
 
   if (badgeEl) {
@@ -140,7 +154,9 @@ function renderGuestSelfProfile() {
   }
 
   if (statusEl) {
-    statusEl.innerHTML = '<div>GUEST MODE</div>';
+    applyPlainFont(statusEl);
+    statusEl.style.fontWeight = 'normal';
+    statusEl.innerHTML = '<div style="font-family: inherit; font-weight: 400;">GUEST MODE</div>';
     statusEl.className = 'status-badge status-offline';
   }
 
@@ -207,33 +223,27 @@ window.updateLiveStatusUI = function () {
   const el = document.getElementById('statusIndicator');
   if (!el || !window.profileData) return;
 
+  applyPlainFont(el);
+  el.style.fontWeight = 'normal';
+
   const presence = (typeof onlineUsers !== 'undefined' ? onlineUsers[window.profileData.username] : null);
   const isItMe = (!window.myProfile?.isGuest && window.myProfile && window.profileData.id === window.myProfile.id);
-
-  let s = 'ONLINE';
-  if (isItMe) {
-    s = localStorage.getItem('driver_status') || 'ONLINE';
-  } else if (presence && presence[0] && presence[0].status) {
-    s = presence[0].status;
-  } else {
-    s = window.profileData.status || 'ONLINE';
-  }
 
   if (!presence && !isItMe) {
     let lastSeenTime = "long ago";
     if (window.profileData.last_seen && typeof formatLastSeen === 'function') {
       lastSeenTime = formatLastSeen(window.profileData.last_seen);
     }
-    el.innerHTML = `<div>Currently Offline</div><div style="font-size: 1.05rem; font-weight: normal; color: #8f98a0; margin-top: 2px;">Last Online ${lastSeenTime}</div>`;
+    el.innerHTML = `
+      <div style="font-family: inherit; font-weight: 400;">Currently Offline</div>
+      <div class="last-online-text" style="font-family: inherit; font-size: 1.05rem; font-weight: 400; color: #8f98a0; margin-top: 2px;">
+        Last Online ${lastSeenTime}
+      </div>
+    `;
     el.className = 'status-badge status-offline';
   } else {
-    if (s === 'LOOKING FOR GAME') {
-      el.innerHTML = `<div>LFG</div>`;
-      el.className = 'status-badge status-ingame';
-    } else {
-      el.innerHTML = '<div>Currently Online</div>';
-      el.className = 'status-badge status-online';
-    }
+    el.innerHTML = '<div style="font-family: inherit; font-weight: 400;">Currently Online</div>';
+    el.className = 'status-badge status-online';
   }
 };
 
@@ -253,7 +263,10 @@ async function loadMyOwnProfile(userId) {
   } catch (err) {
     console.error("Error loading your profile:", err);
     const profName = document.getElementById('profName');
-    if (profName) profName.innerText = "ERROR!";
+    if (profName) {
+      profName.innerText = "ERROR!";
+      applyPlainFont(profName);
+    }
   }
 }
 
@@ -292,6 +305,7 @@ function renderFullProfile(data, isMine) {
   if (nameEl) {
     nameEl.innerText = data.username;
     nameEl.classList.remove('admin-glow', 'vip-glow');
+    applyPlainFont(nameEl);
 
     if (data.is_admin) {
       nameEl.classList.add('admin-glow');
