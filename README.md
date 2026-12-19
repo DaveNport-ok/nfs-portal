@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/64d4d83b-e89d-4cd8-8798-8075cb5279b2" width="48%" alt="Leaderboard" />
+  <img src="https://github.com/user-attachments/assets/fae91b7b-16cb-4d0e-94f7-4e93fbd4561a" width="48%" alt="Leaderboard" />
   <img src="https://github.com/user-attachments/assets/548250d9-5bfb-4322-9eda-78ee0c5126cc" width="48%" alt="Profile" />
 </p>
 
