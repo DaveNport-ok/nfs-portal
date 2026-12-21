@@ -11,15 +11,6 @@ window.DEFAULT_AVATAR_SVG = DEFAULT_AVATAR_SVG;
 window.GUEST_AVATAR_SVG = GUEST_AVATAR_SVG;
 
 /**
- * Универсальный переход на страницу ошибок (error.html?code=...)
- */
-window.goToErrorPage = function(code = '404') {
-  const allowedCodes = ['401', '403', '404', '500', '503'];
-  const safeCode = allowedCodes.includes(String(code)) ? String(code) : '404';
-  window.location.href = `error.html?code=${safeCode}`;
-};
-
-/**
  * Вспомогательная функция для стандартизации сообщений SweetAlert2
  */
 function showAlert(title, text, icon = 'info', extraConfig = {}) {
