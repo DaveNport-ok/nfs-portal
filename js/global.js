@@ -11,6 +11,123 @@ window.DEFAULT_AVATAR_SVG = DEFAULT_AVATAR_SVG;
 window.GUEST_AVATAR_SVG = GUEST_AVATAR_SVG;
 
 /**
+ * Автоматически включает кнопку закрытия (крестик) во всех вызовах SweetAlert2
+ */
+function patchSweetAlertCloseButton() {
+  if (typeof window.Swal !== 'undefined' && !window.Swal._nfsClosePatched) {
+    const origFire = window.Swal.fire.bind(window.Swal);
+    window.Swal.fire = function(opts, ...rest) {
+      if (opts && typeof opts === 'object' && !Array.isArray(opts)) {
+        return origFire({ showCloseButton: true, closeButtonAriaLabel: 'Close', ...opts }, ...rest);
+      }
+      return origFire(opts, ...rest);
+    };
+    window.Swal._nfsClosePatched = true;
+  }
+}
+patchSweetAlertCloseButton();
+
+/**
+ * Универсальный селектор для модалок (включая кастомные на форуме/профиле)
+ */
+const GLOBAL_MODAL_SELECTOR = [
+  '.modal',
+  '[id*="Modal"]',
+  '[id*="modal"]',
+  '.dialog',
+  '.popup',
+  '.modal-box',
+  '.modal-window'
+].join(',');
+
+const GLOBAL_CLOSE_BTN_SELECTOR =
+  '.modal-close-btn, .support-close-btn, .close, .close-btn, .modal-close, [data-close-modal]';
+
+function isSupportModalEl(el) {
+  return Boolean(el && el.matches('[id*="supportModal"], [id*="support"].modal'));
+}
+
+function isModalVisible(el) {
+  if (!el || el.classList.contains('modal-overlay') || el.classList.contains('swal2-container')) {
+    return false;
+  }
+  const style = getComputedStyle(el);
+  return (
+    style.display === 'block' ||
+    style.display === 'flex' ||
+    el.classList.contains('active') ||
+    el.classList.contains('open') ||
+    el.classList.contains('show')
+  );
+}
+
+window.closeModalElement = function(modal) {
+  if (!modal) return;
+
+  if (isSupportModalEl(modal) && typeof window.closeSupportModal === 'function') {
+    window.closeSupportModal();
+    return;
+  }
+
+  modal.style.display = 'none';
+  modal.classList.remove('active', 'open', 'show');
+
+  const overlays = document.querySelectorAll('.modal-overlay, [id*="Overlay"], [id*="overlay"]');
+  const anyOpen = Array.from(document.querySelectorAll(GLOBAL_MODAL_SELECTOR)).some(isModalVisible);
+  if (!anyOpen) {
+    overlays.forEach((ov) => {
+      if (ov.id === 'supportModalOverlay') return;
+      const d = getComputedStyle(ov).display;
+      if (d === 'block' || d === 'flex') ov.style.display = 'none';
+    });
+  }
+};
+
+function ensureGlobalModalCloseButton(modal) {
+  if (!(modal instanceof HTMLElement)) return;
+  if (modal.classList.contains('modal-overlay') || modal.classList.contains('swal2-popup')) return;
+  if (isSupportModalEl(modal)) {
+    ensureSupportCloseButton(modal);
+    return;
+  }
+
+  if (modal.id === 'notifyPopup') return;
+
+  const existing = modal.querySelector(GLOBAL_CLOSE_BTN_SELECTOR);
+  if (existing) {
+    existing.classList.add('modal-close-btn');
+    if (!existing.textContent.trim()) existing.textContent = '×';
+    if (!existing.dataset.boundGlobalClose) {
+      existing.dataset.boundGlobalClose = '1';
+      existing.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.closeModalElement(modal);
+      });
+    }
+    return;
+  }
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'modal-close-btn';
+  btn.dataset.boundGlobalClose = '1';
+  btn.setAttribute('aria-label', 'Close modal');
+  btn.textContent = '×';
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    window.closeModalElement(modal);
+  });
+
+  modal.prepend(btn);
+}
+
+window.scanAllModals = function(root = document) {
+  root.querySelectorAll(GLOBAL_MODAL_SELECTOR).forEach(ensureGlobalModalCloseButton);
+};
+
+/**
  * Вспомогательная функция для стандартизации сообщений SweetAlert2
  */
 function showAlert(title, text, icon = 'info', extraConfig = {}) {
@@ -22,6 +139,8 @@ function showAlert(title, text, icon = 'info', extraConfig = {}) {
     title,
     text,
     icon,
+    showCloseButton: true,
+    closeButtonAriaLabel: 'Close',
     background: '#111',
     color: '#fff',
     confirmButtonColor: '#f1c40f',
@@ -52,7 +171,7 @@ window.loadLatestAnnouncement = async function() {
   const descEl = document.getElementById('homeWelcomeDesc');
   const linkEl = document.getElementById('homeTopicLink');
 
-  if (!titleEl && !descEl) return; // Если это не главная страница, выходим без лишнего запроса
+  if (!titleEl && !descEl) return;
 
   const { data, error } = await _supabase
     .from('forum_topics')
@@ -262,6 +381,25 @@ async function setupNotificationsRealtime(userId) {
 }
 
 /**
+ * Гарантирует наличие кнопки закрытия внутри модалки поддержки
+ */
+function ensureSupportCloseButton(modal) {
+  if (!modal || modal.querySelector('.support-close-btn')) return;
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'support-close-btn';
+  closeBtn.setAttribute('aria-label', 'Close support modal');
+  closeBtn.textContent = '× CLOSE';
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.closeSupportModal();
+  });
+
+  modal.prepend(closeBtn);
+}
+
+/**
  * Поддержка / Тикеты
  */
 window.openSupportModal = async function() {
@@ -282,11 +420,14 @@ window.openSupportModal = async function() {
   }
 
   const overlay = document.getElementById('supportModalOverlay');
-  const modal = document.getElementById('supportModal');
+  const modal = document.getElementById('supportModal') || document.querySelector('[id*="supportModal"], [id*="support"].modal');
   if (overlay) overlay.style.display = 'block';
-  if (modal) modal.style.display = 'block';
+  if (modal) {
+    ensureSupportCloseButton(modal);
+    modal.style.display = 'flex';
+    modal.classList.add('active');
+  }
 
-  // Обновляем статус прочтения только если реально есть активный тикет
   if (typeof _supabase !== 'undefined' && window.currentActiveTicketId) {
     await _supabase
       .from('support_tickets')
@@ -301,9 +442,12 @@ window.openSupportModal = async function() {
 
 window.closeSupportModal = function() {
   const overlay = document.getElementById('supportModalOverlay');
-  const modal = document.getElementById('supportModal');
+  const modal = document.getElementById('supportModal') || document.querySelector('[id*="supportModal"], [id*="support"].modal');
   if (overlay) overlay.style.display = 'none';
-  if (modal) modal.style.display = 'none';
+  if (modal) {
+    modal.style.display = 'none';
+    modal.classList.remove('active', 'open');
+  }
 };
 
 window.submitSupportTicket = async function() {
@@ -503,6 +647,8 @@ window.openModal = async function() {
 
   const { value: formValues } = await Swal.fire({
     title: 'RACE AUTHORIZATION',
+    showCloseButton: true,
+    closeButtonAriaLabel: 'Close',
     background: '#0a0a0a',
     color: '#fff',
     html: `
@@ -530,16 +676,101 @@ window.openModal = async function() {
 };
 
 /**
- * Инициализация при загрузке страницы
+ * Закрытие модалок по Esc, клику по оверлею/фону и свайпу вниз на мобильных
+ */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+
+  const supportModal = document.getElementById('supportModal') || document.querySelector('[id*="supportModal"], [id*="support"].modal');
+  if (supportModal && isModalVisible(supportModal)) {
+    window.closeSupportModal();
+    return;
+  }
+
+  const openModals = Array.from(document.querySelectorAll(GLOBAL_MODAL_SELECTOR)).filter(isModalVisible);
+  const topModal = openModals[openModals.length - 1];
+  if (topModal) {
+    window.closeModalElement(topModal);
+  }
+});
+
+document.addEventListener('click', (e) => {
+  const target = e.target;
+  if (!(target instanceof HTMLElement)) return;
+
+  const supportOverlay = document.getElementById('supportModalOverlay');
+  const supportModal = document.getElementById('supportModal') || document.querySelector('[id*="supportModal"], [id*="support"].modal');
+  if ((supportOverlay && target === supportOverlay) || (supportModal && target === supportModal)) {
+    window.closeSupportModal();
+    return;
+  }
+
+  if (target.classList.contains('modal-overlay')) {
+    document.querySelectorAll(GLOBAL_MODAL_SELECTOR).forEach((m) => {
+      if (isModalVisible(m)) window.closeModalElement(m);
+    });
+    target.style.display = 'none';
+  }
+});
+
+let supportTouchStartY = 0;
+
+document.addEventListener('touchstart', (e) => {
+  const modal = document.getElementById('supportModal') || document.querySelector('[id*="supportModal"], [id*="support"].modal');
+  if (!modal || getComputedStyle(modal).display === 'none') return;
+  if (e.target === modal || e.target.closest('.support-close-btn')) {
+    supportTouchStartY = e.touches[0].clientY;
+  } else {
+    supportTouchStartY = 0;
+  }
+}, { passive: true });
+
+document.addEventListener('touchend', (e) => {
+  if (!supportTouchStartY) return;
+  const deltaY = e.changedTouches[0].clientY - supportTouchStartY;
+  supportTouchStartY = 0;
+  if (deltaY > 90) {
+    window.closeSupportModal();
+  }
+}, { passive: true });
+
+/**
+ * Инициализация при загрузке страницы + автокрестики для динамических модалок
  */
 document.addEventListener('DOMContentLoaded', async () => {
+  patchSweetAlertCloseButton();
+  window.scanAllModals();
+
+  if (document.body) {
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.type === 'childList') {
+          mutation.addedNodes.forEach((node) => {
+            if (!(node instanceof HTMLElement)) return;
+            if (node.matches?.(GLOBAL_MODAL_SELECTOR)) ensureGlobalModalCloseButton(node);
+            window.scanAllModals(node);
+          });
+        } else if (mutation.type === 'attributes' && mutation.target instanceof HTMLElement) {
+          if (mutation.target.matches?.(GLOBAL_MODAL_SELECTOR)) {
+            ensureGlobalModalCloseButton(mutation.target);
+          }
+        }
+      }
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'class']
+    });
+  }
+
   if (typeof _supabase === 'undefined') return;
 
-  // Подгружаем объявление (внутри уже есть проверка наличия элементов главной страницы)
   await window.loadLatestAnnouncement();
 
   try {
-    // 1. МГНОВЕННО проверяем кэш sessionStorage
     const cachedProfileRaw = sessionStorage.getItem('myProfile');
     let hasValidCache = false;
 
@@ -560,7 +791,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     }
 
-    // 2. Получаем активную сессию
     const { data: { session } } = await _supabase.auth.getSession();
 
     if (!session?.user) {
@@ -580,7 +810,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    // 3. Запрашиваем актуальный профиль из Supabase
     const { data: profile } = await _supabase
       .from('profiles')
       .select('*')
@@ -598,7 +827,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.initGlobalStatus(_supabase, profile);
       }
 
-      // 4. Безопасный и параллельный запуск фоновых задач
       Promise.allSettled([
         window.checkDailyBonus(profile),
         window.updateGlobalMsgBadge(_supabase, profile.id),
@@ -606,7 +834,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.checkAdminReplies()
       ]);
 
-      setupNotificationsRealtime(profile.id);
+      await setupNotificationsRealtime(profile.id);
     }
   } catch (err) {
     console.error('Auto-init error:', err);
