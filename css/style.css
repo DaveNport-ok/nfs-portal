@@ -1,7 +1,7 @@
 /*! HTML5 Boilerplate v9.0.1 | MIT License | https://html5boilerplate.com/ */
 /* main.css 3.0.0 | MIT License | https://github.com/h5bp/main.css#readme */
 /* ==========================================================================
-   1. Базовые стили и Сброс (Opinionated Defaults)
+1. Базовые стили и Сброс (Opinionated Defaults)
    ========================================================================== */
 html {
   color: #222;
@@ -43,7 +43,7 @@ textarea {
 }
 
 /* ==========================================================================
-   2. Глобальные переменные и Корневые стили проекта
+2. Глобальные переменные и Корневые стили проекта
    ========================================================================== */
 :root {
   --nfs-yellow: #f1c40f;
@@ -81,7 +81,7 @@ body.forum-page {
 
 body.chats-page, body.topic-page, body.leaderboard-page {
   box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.8);
-  padding-bottom: 0px;
+  padding-bottom: 0;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -123,14 +123,11 @@ body.chats-page, body.topic-page, body.leaderboard-page {
 }
 
 /* ==========================================================================
-   3. Эффект шума Resident Evil (Resident Evil Noise)
+3. Эффект шума Resident Evil (Resident Evil Noise)
    ========================================================================== */
 .cover-noise {
   position: fixed;
-  top: -50%;
-  left: -50%;
-  right: -50%;
-  bottom: -50%;
+  inset: -50%;
   width: 200%;
   height: 200%;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
@@ -155,7 +152,7 @@ body.chats-page, body.topic-page, body.leaderboard-page {
 }
 
 /* ==========================================================================
-   4. Общие компоненты: Шапка, Сайдбар, Футер и Модалки
+4. Общие компоненты: Шапка, Сайдбар, Футер и Модалки
    ========================================================================== */
 .top-navbar {
   height: 70px;
@@ -171,10 +168,6 @@ body.chats-page, body.topic-page, body.leaderboard-page {
   background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)),
   repeating-linear-gradient(-45deg, #0a0a0a, #0a0a0a 40px, rgba(241, 196, 15, 0.4) 40px, rgba(241, 196, 15, 0.4) 80px);
   border-bottom: 2px solid #f1c40f;
-}
-
-.chats-page .top-navbar {
-  height: 70px;
 }
 
 .logo {
@@ -303,7 +296,7 @@ body.chats-page, body.topic-page, body.leaderboard-page {
 }
 
 .main-sidebar {
-  padding-top: 0px;
+  padding-top: 0;
 }
 
 /* Отдельные элементы меню */
@@ -401,7 +394,7 @@ body.chats-page, body.topic-page, body.leaderboard-page {
   text-decoration: underline;
 }
 
-/* Модальные окна */
+/* Модальные окна и саппорт */
 .modal-overlay {
   display: none;
   position: fixed;
@@ -427,11 +420,12 @@ body.chats-page, body.topic-page, body.leaderboard-page {
   border-radius: 12px;
 }
 
-.modal input[type="text"],
-.modal input[type="email"],
-.modal input[type="password"],
-.modal textarea {
+.modal input,
+.modal textarea,
+[id*="support"] input,
+[id*="support"] textarea {
   width: 100% !important;
+  max-width: 100% !important;
   background: #141414 !important;
   border: 1px solid #333 !important;
   color: #fff !important;
@@ -439,34 +433,28 @@ body.chats-page, body.topic-page, body.leaderboard-page {
   margin-top: 10px !important;
   border-radius: 6px !important;
   box-sizing: border-box !important;
+  display: block !important;
   font-size: 0.9rem !important;
   font-family: 'Arial', sans-serif !important;
   clip-path: none !important;
 }
 
-.modal input:focus, .modal textarea:focus {
+.modal input:focus,
+.modal textarea:focus,
+[id*="support"] input:focus,
+[id*="support"] textarea:focus {
   border-color: var(--nfs-yellow) !important;
   outline: none !important;
+}
+
+[id*="support"] input::before,
+[id*="support"] input::after {
+  display: none !important;
 }
 
 /* ==========================================================================
    SWEETALERT2 / NFS CYBERPUNK HUD GLITCH MODAL (COMPACT & BORDERLESS)
    ========================================================================== */
-
-@keyframes cyberRgbGlitch {
-  0%, 100% {
-    text-shadow: 0.6px 0 #ff0055, -0.6px 0 #00ffff;
-  }
-  20% {
-    text-shadow: -0.8px 0 #ff0055, 0.8px 0 #00ffff;
-  }
-  40% {
-    text-shadow: 0.8px 0 #ff0055, -0.8px 0 #00ffff;
-  }
-  60%, 85% {
-    text-shadow: 0.4px 0 #ff0055, -0.4px 0 #00ffff;
-  }
-}
 
 @keyframes cyberIconGlow {
   0%, 100% {
@@ -491,7 +479,7 @@ body.chats-page, body.topic-page, body.leaderboard-page {
   color: #ffffff !important;
   border-radius: 0 !important;
   border: none !important;
-  padding: 14px 28px !important;
+  padding: 44px 28px 18px !important;
   box-sizing: border-box !important;
   max-width: 460px !important;
   min-height: auto !important;
@@ -518,7 +506,8 @@ body.chats-page, body.topic-page, body.leaderboard-page {
   color: #ffffff !important;
   margin: 2px 0 !important;
   padding: 0 !important;
-  animation: cyberRgbGlitch 1.8s ease-in-out infinite !important;
+  animation: none !important;
+  text-shadow: none !important;
 }
 
 .swal2-html-container {
@@ -530,7 +519,8 @@ body.chats-page, body.topic-page, body.leaderboard-page {
   line-height: 1.3 !important;
   margin: 6px 0 12px 0 !important;
   padding: 0 !important;
-  animation: cyberRgbGlitch 2.4s ease-in-out infinite !important;
+  animation: none !important;
+  text-shadow: none !important;
 }
 
 .swal2-icon {
@@ -677,7 +667,7 @@ body.chats-page, body.topic-page, body.leaderboard-page {
 }
 
 /* ==========================================================================
-   5. Стили Специфических Страниц
+5. Стили Специфических Страниц
    ========================================================================== */
 
 /* --- СТРАНИЦА: MAIN --- */
@@ -1234,7 +1224,7 @@ body.chats-page, body.topic-page, body.leaderboard-page {
 }
 
 .topic-page .container {
-  padding: 40px 40px 40px 40px;
+  padding: 40px;
 }
 
 .create-topic-box {
@@ -1270,7 +1260,8 @@ body.chats-page, body.topic-page, body.leaderboard-page {
 }
 
 .topic-card {
-  background: rgba(15, 15, 15, 0.95);
+  position: relative;
+  background: rgba(10, 10, 10, 0.95) !important;
   padding: 25px;
   margin-bottom: 20px;
   transition: 0.3s;
@@ -1286,7 +1277,7 @@ body.chats-page, body.topic-page, body.leaderboard-page {
   font-weight: 900;
   font-style: italic;
   letter-spacing: 1px;
-  text-shadow: 2px 2px 0px #000;
+  text-shadow: 2px 2px 0 #000;
 }
 
 .topic-title:hover {
@@ -1478,19 +1469,54 @@ body.chats-page, body.topic-page, body.leaderboard-page {
   box-shadow: inset 4px 0 0 #ffffff, inset 0 0 22px rgba(241, 196, 15, 0.3) !important;
 }
 
-@keyframes goldPulse {
-  0% {
-    text-shadow: 0 0 6px var(--nfs-yellow), 0 0 12px rgba(241, 196, 15, 0.5);
-    transform: scale(1);
-  }
-  100% {
-    text-shadow: 0 0 14px var(--nfs-yellow), 0 0 24px rgba(255, 230, 0, 0.85);
-    transform: scale(1.03);
-  }
+/* Пагинация лидерборда */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin: 30px 0;
+  user-select: none;
+}
+
+.pagination button {
+  background: rgba(15, 15, 15, 0.9) !important;
+  color: #fff !important;
+  border: 1px solid #333 !important;
+  min-width: 44px !important;
+  height: 40px !important;
+  padding: 0 10px !important;
+  font-size: 1rem !important;
+  font-family: 'Wallpoet', sans-serif !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease !important;
+}
+
+.pagination button:hover:not(:disabled) {
+  background-color: #c10e0e !important;
+  color: #ffffff !important;
+}
+
+.pagination button.active {
+  background: var(--nfs-yellow) !important;
+  color: #000000 !important;
+  font-weight: 900 !important;
+}
+
+.pagination button:disabled {
+  background: #080808 !important;
+  color: #333 !important;
+  border-color: #1a1a1a !important;
+  cursor: not-allowed;
+  pointer-events: none;
+  opacity: 0.4;
 }
 
 /* ==========================================
-   6. AUTH PAGE STYLES (LOGIN / REGISTRATION)
+6. AUTH PAGE STYLES (LOGIN / REGISTRATION)
    ========================================== */
 body.auth-page {
   background: url('https://i.postimg.cc/4NzNkdkR/Bez-nazvania.jpg') no-repeat center center fixed;
@@ -1511,7 +1537,7 @@ body.auth-page .bg-game-title {
   font-weight: 900;
   text-transform: uppercase;
   color: #fff;
-  text-shadow: 4px 4px 0px #000, 0 0 20px rgba(255, 255, 255, 0.1);
+  text-shadow: 4px 4px 0 #000, 0 0 20px rgba(255, 255, 255, 0.1);
   letter-spacing: 4px;
   margin-bottom: 20px;
   text-align: center;
@@ -1524,7 +1550,7 @@ body.auth-page .bg-game-subtitle {
   font-weight: 900;
   text-transform: uppercase;
   color: var(--nfs-yellow);
-  text-shadow: 3px 3px 0px #000, 0 0 15px rgba(241, 196, 15, 0.3);
+  text-shadow: 3px 3px 0 #000, 0 0 15px rgba(241, 196, 15, 0.3);
   letter-spacing: 8px;
   margin-top: 25px;
   text-align: center;
@@ -1602,7 +1628,7 @@ body.auth-page .error {
 }
 
 /* ==========================================================================
-   8. ASYMMETRIC SCI-FI HUD FRAME FOR CARDS & CONTAINERS
+7. ASYMMETRIC SCI-FI HUD FRAME FOR CARDS & CONTAINERS
    ========================================================================== */
 .auth-box,
 .auth-box input,
@@ -1664,10 +1690,7 @@ body.auth-page .error {
 .profile-card::before {
   content: "" !important;
   position: absolute !important;
-  top: -6px !important;
-  left: -6px !important;
-  right: -6px !important;
-  bottom: -6px !important;
+  inset: -6px !important;
   pointer-events: none !important;
   z-index: 99 !important;
 
@@ -1683,7 +1706,7 @@ body.auth-page .error {
 }
 
 /* ==========================================================================
-   9. КНОПКИ: ЕДИНЫЕ СТИЛИ И БЕЛАЯ РАМКА ПРИ НАВЕДЕНИИ
+8. КНОПКИ: ЕДИНЫЕ СТИЛИ И БЕЛАЯ РАМКА ПРИ НАВЕДЕНИИ
    ========================================================================== */
 button,
 .btn,
@@ -1823,7 +1846,7 @@ button:not(.btn-tuning):not(.steam-friends-toggle-btn):hover::after,
   content: "" !important;
   display: block !important;
   position: absolute !important;
-  inset: 0px !important;
+  inset: 0 !important;
   border: 2px solid #ffffff !important;
   pointer-events: none !important;
   z-index: 2 !important;
@@ -1845,7 +1868,26 @@ button:not(.btn-tuning):not(.steam-friends-toggle-btn):hover::after,
 }
 
 /* ==========================================================================
-   10. АДАПТИВНОСТЬ (Media Queries)
+9. СТИЛИ ДЛЯ ЗАКРЕПЛЕННЫХ ТЕМ ФОРУМА (PINNED TOPICS)
+   ========================================================================== */
+.topic-card.pinned-topic {
+  border-left: 4px solid var(--nfs-yellow) !important;
+  background: rgba(10, 10, 10, 0.96) !important;
+  box-shadow: inset 3px 0 0 var(--nfs-yellow), 0 0 20px rgba(0, 0, 0, 0.9) !important;
+}
+
+.topic-card.pinned-topic .topic-title {
+  color: var(--nfs-yellow) !important;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.9) !important;
+}
+
+.topic-card.pinned-topic .user-text-content {
+  color: #ffffff !important;
+  text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.9) !important;
+}
+
+/* ==========================================================================
+10. АДАПТИВНОСТЬ (Media Queries)
    ========================================================================== */
 @media screen and (max-width: 768px) {
   .top-navbar {
@@ -1889,16 +1931,13 @@ button:not(.btn-tuning):not(.steam-friends-toggle-btn):hover::after,
     z-index: 1000 !important;
     clip-path: none !important;
     padding: 0 !important;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.5) !important;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5) !important;
+    scrollbar-width: none !important;
   }
 
   .sidebar::-webkit-scrollbar,
   .main-sidebar::-webkit-scrollbar {
     display: none !important;
-  }
-
-  .sidebar, .main-sidebar {
-    scrollbar-width: none !important;
   }
 
   .sidebar nav, .main-sidebar nav {
@@ -2097,28 +2136,19 @@ button:not(.btn-tuning):not(.steam-friends-toggle-btn):hover::after,
 
   body.forum-page .container {
     margin-top: 200px !important;
-    padding-top: 15px !important;
-    padding-bottom: 60px !important;
-    padding-left: 15px !important;
-    padding-right: 15px !important;
+    padding: 15px 15px 60px 15px !important;
     width: 100% !important;
   }
 
   body.leaderboard-page .container {
     margin-top: 180px !important;
-    padding-top: 25px !important;
-    padding-bottom: 60px !important;
-    padding-left: 15px !important;
-    padding-right: 15px !important;
+    padding: 25px 15px 60px 15px !important;
     width: 100% !important;
   }
 
   body.topic-page .container {
     margin-top: 10px !important;
-    padding-top: 0 !important;
-    padding-bottom: 60px !important;
-    padding-left: 15px !important;
-    padding-right: 15px !important;
+    padding: 0 15px 60px 15px !important;
     width: 100% !important;
   }
 
@@ -2278,118 +2308,397 @@ button:not(.btn-tuning):not(.steam-friends-toggle-btn):hover::after,
   }
 }
 
-/* модалка поддержки */
-.modal input,
-.modal textarea,
-[id*="support"] input,
-[id*="support"] textarea {
-  background: #141414 !important;
-  color: #fff !important;
-  clip-path: none !important;
-  border: 1px solid #333 !important;
-  border-radius: 6px !important;
-  padding: 12px !important;
-}
-
-[id*="support"] input::before,
-[id*="support"] input::after {
-  display: none !important;
-}
-
-.modal input,
-[id*="support"] input,
-[class*="support"] input {
-  width: 100% !important;
-  max-width: 100% !important;
+/* ==========================================================================
+11. МОДАЛКА ПОДДЕРЖКИ — ТАКТИЧЕСКИЙ ТЕРМИНАЛ ПО СКЕТЧУ
+   ========================================================================== */
+[id*="supportModal"],
+[id*="support"].modal {
+  position: fixed !important;
+  inset: 0 !important;
+  transform: none !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  margin: 0 !important;
+  padding: 50px 40px 40px !important;
   box-sizing: border-box !important;
-  display: block !important;
+  border-radius: 0 !important;
+  z-index: 10000 !important;
+  overflow-y: auto !important;
+
+  background: rgba(8, 8, 10, 0.97) !important;
+  backdrop-filter: blur(8px) !important;
+  border: 2px solid #444 !important;
+
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center !important;
+  box-shadow: none !important;
+}
+
+[id*="supportModal"][style*="display: block"],
+[id*="support"].modal[style*="display: block"],
+[id*="supportModal"].active,
+[id*="supportModal"].open,
+[id*="support"].modal.active,
+[id*="support"].modal.open {
+  display: flex !important;
+}
+
+[id*="supportModal"]::before,
+[id*="support"].modal::before {
+  content: "" !important;
+  position: fixed !important;
+  inset: 14px !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+
+  background:
+    linear-gradient(45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 0 0 / 16px 16px no-repeat,
+    linear-gradient(-45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 0 0 / 16px 16px no-repeat,
+    linear-gradient(45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 100% 0 / 16px 16px no-repeat,
+    linear-gradient(-45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 100% 0 / 16px 16px no-repeat,
+    linear-gradient(45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 0 100% / 16px 16px no-repeat,
+    linear-gradient(-45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 0 100% / 16px 16px no-repeat,
+    linear-gradient(45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 100% 100% / 16px 16px no-repeat,
+    linear-gradient(-45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 100% 100% / 16px 16px no-repeat,
+    linear-gradient(#888, #888) 50% 0 / 28px 2px no-repeat,
+    linear-gradient(#888, #888) 50% 100% / 28px 2px no-repeat,
+    linear-gradient(#888, #888) 0 50% / 2px 28px no-repeat,
+    linear-gradient(#888, #888) 100% 50% / 2px 28px no-repeat;
+}
+
+[id*="supportModal"] > *,
+[id*="support"].modal > * {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 720px;
+  box-sizing: border-box;
+}
+
+/* Явная кнопка выхода со скошенными углами в стиле HUD */
+[id*="supportModal"] .support-close-btn,
+[id*="support"].modal .support-close-btn,
+[id*="supportModal"] .close,
+[id*="supportModal"] .close-btn,
+[id*="supportModal"] .modal-close {
+  position: fixed !important;
+  top: 22px !important;
+  right: 24px !important;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 10px 20px !important;
+  background: var(--nfs-yellow) !important;
+  border: none !important;
+  color: #000000 !important;
+  font-family: 'Wallpoet', sans-serif !important;
+  font-size: 0.85rem !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  letter-spacing: 1px !important;
+  z-index: 10002 !important;
+  clip-path: polygon(
+    10px 0, 100% 0,
+    100% calc(100% - 10px), calc(100% - 10px) 100%,
+    0 100%, 0 10px
+  ) !important;
+}
+
+[id*="supportModal"] .support-close-btn:hover,
+[id*="supportModal"] .support-close-btn:active,
+[id*="support"].modal .support-close-btn:hover,
+[id*="support"].modal .support-close-btn:active,
+[id*="supportModal"] .close:hover,
+[id*="supportModal"] .close-btn:hover,
+[id*="supportModal"] .modal-close:hover {
+  background: #c10e0e !important;
+  color: #ffffff !important;
+}
+
+[id*="supportModal"] h2,
+[id*="supportModal"] h3,
+[id*="support"].modal h2,
+[id*="support"].modal h3 {
+  font-family: 'Wallpoet', sans-serif !important;
+  font-size: clamp(1.8rem, 4.5vw, 2.8rem) !important;
+  font-style: italic !important;
+  text-transform: uppercase !important;
+  letter-spacing: 4px !important;
+  color: #ffffff !important;
+  margin: 0 0 32px 0 !important;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #2b2b2b;
+  text-align: center !important;
+}
+
+[id*="supportModal"] input,
+[id*="supportModal"] textarea,
+[id*="support"].modal input,
+[id*="support"].modal textarea {
+  width: 100% !important;
+  background: #101014 !important;
+  border: 2px solid #555 !important;
+  border-radius: 0 !important;
+  clip-path: none !important;
+  color: #ffffff !important;
+  padding: 16px 20px !important;
+  margin-top: 20px !important;
+  font-family: 'Arial', 'Helvetica', sans-serif !important;
+  font-size: 1rem !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.2s ease, background-color 0.2s ease !important;
+}
+
+[id*="supportModal"] textarea,
+[id*="support"].modal textarea {
+  min-height: 200px !important;
+  resize: vertical !important;
+}
+
+[id*="supportModal"] input:focus,
+[id*="supportModal"] textarea:focus,
+[id*="support"].modal input:focus,
+[id*="support"].modal textarea:focus {
+  outline: none !important;
+  border-color: var(--nfs-yellow) !important;
+  background: #15151a !important;
+}
+
+[id*="supportModal"] button:not(.support-close-btn):not(.close):not(.close-btn):not(.modal-close),
+[id*="support"].modal button:not(.support-close-btn):not(.close):not(.close-btn):not(.modal-close) {
+  width: 100% !important;
+  max-width: 320px !important;
+  margin: 28px auto 0 !important;
+  padding: 14px 28px !important;
+  background: var(--nfs-yellow) !important;
+  color: #000 !important;
+  font-family: 'Wallpoet', sans-serif !important;
+  font-size: 1rem !important;
+  font-weight: 900 !important;
+  letter-spacing: 2px !important;
+  text-transform: uppercase !important;
+  border: none !important;
+  cursor: pointer;
+  clip-path: polygon(
+    10px 0, 100% 0,
+    100% calc(100% - 10px), calc(100% - 10px) 100%,
+    0 100%, 0 10px
+  ) !important;
+}
+
+[id*="supportModal"] button:not(.support-close-btn):not(.close):not(.close-btn):not(.modal-close):hover,
+[id*="support"].modal button:not(.support-close-btn):not(.close):not(.close-btn):not(.modal-close):hover {
+  background: #c10e0e !important;
+  color: #ffffff !important;
 }
 
 @media screen and (max-width: 768px) {
-  /* Само окно саппорта */
   [id*="supportModal"],
   [id*="support"].modal {
-    width: 92% !important;
-    max-width: 380px !important;
-    max-height: 85vh !important;
-    overflow-y: auto !important;
-    padding: 20px 16px !important;
-    z-index: 10000 !important;
+    padding: 40px 26px 30px !important;
+    justify-content: flex-start !important;
   }
 
-  [id*="support"] input,
-  [id*="support"] textarea {
-    padding: 10px !important;
+  [id*="supportModal"]::before,
+  [id*="support"].modal::before {
+    inset: 10px !important;
+  }
+
+  [id*="supportModal"] .support-close-btn,
+  [id*="support"].modal .support-close-btn,
+  [id*="supportModal"] .close,
+  [id*="supportModal"] .close-btn,
+  [id*="supportModal"] .modal-close {
+    top: 16px !important;
+    right: 16px !important;
+    padding: 10px 16px !important;
     font-size: 0.9rem !important;
   }
-}
 
-/* Пагинация лидерборда */
-.pagination {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  margin: 30px 0;
-  user-select: none;
-}
-
-.pagination button {
-  background: rgba(15, 15, 15, 0.9) !important;
-  color: #fff !important;
-  border: 1px solid #333 !important;
-  min-width: 44px !important;
-  height: 40px !important;
-  padding: 0 10px !important;
-  font-size: 1rem !important;
-  font-family: 'Wallpoet', sans-serif !important;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease !important;
-}
-
-.pagination button:hover:not(:disabled) {
-  background-color: #c10e0e!important;
-  color: #ffffff !important;
-}
-
-.pagination button.active {
-  background: var(--nfs-yellow) !important;
-  color: #000000 !important;
-  font-weight: 900 !important;
-}
-
-.pagination button:disabled {
-  background: #080808 !important;
-  color: #333 !important;
-  border-color: #1a1a1a !important;
-  cursor: not-allowed;
-  pointer-events: none;
-  opacity: 0.4;
+  [id*="supportModal"] textarea,
+  [id*="support"].modal textarea {
+    min-height: 150px !important;
+  }
 }
 
 /* ==========================================================================
-   11. СТИЛИ ДЛЯ ЗАКРЕПЛЕННЫХ ТЕМ ФОРУМА (PINNED TOPICS)
+12. КОМПАКТНЫЕ МОДАЛКИ В СТИЛЕ СП (ТАКТИЧЕСКИЙ ТЕРМИНАЛ) И КНОПКИ ЗАКРЫТИЯ
    ========================================================================== */
-.topic-card {
-  position: relative;
-  background: rgba(10, 10, 10, 0.95) !important;
-}
 
-.topic-card.pinned-topic {
-  border-left: 4px solid var(--nfs-yellow) !important;
-  background: rgba(10, 10, 10, 0.96) !important;
-  box-shadow: inset 3px 0 0 var(--nfs-yellow), 0 0 20px rgba(0, 0, 0, 0.9) !important;
-}
-
-.topic-card.pinned-topic .topic-title {
-  color: var(--nfs-yellow) !important;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.9) !important;
-}
-
-.topic-card.pinned-topic .user-text-content {
+.swal2-popup,
+.modal:not([id*="support"]),
+.modal-box:not([id*="support"]),
+.modal-window:not([id*="support"]) {
+  position: relative !important;
+  background: rgba(8, 8, 10, 0.97) !important;
+  backdrop-filter: blur(8px) !important;
+  border: 2px solid #444 !important;
+  border-radius: 0 !important;
+  clip-path: none !important;
+  padding: 50px 28px 24px !important;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.95) !important;
+  box-sizing: border-box !important;
   color: #ffffff !important;
-  text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.9) !important;
+}
+
+.swal2-popup {
+  max-width: 440px !important;
+  width: 92% !important;
+}
+
+.modal:not([id*="support"]),
+.modal-box:not([id*="support"]),
+.modal-window:not([id*="support"]) {
+  max-width: 420px !important;
+  width: 92% !important;
+}
+
+.swal2-popup::before,
+.modal:not([id*="support"])::before,
+.modal-box:not([id*="support"])::before,
+.modal-window:not([id*="support"])::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 8px !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+  display: block !important;
+
+  background:
+    linear-gradient(45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 0 0 / 12px 12px no-repeat,
+    linear-gradient(-45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 0 0 / 12px 12px no-repeat,
+    linear-gradient(45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 100% 0 / 12px 12px no-repeat,
+    linear-gradient(-45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 100% 0 / 12px 12px no-repeat,
+    linear-gradient(45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 0 100% / 12px 12px no-repeat,
+    linear-gradient(-45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 0 100% / 12px 12px no-repeat,
+    linear-gradient(45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 100% 100% / 12px 12px no-repeat,
+    linear-gradient(-45deg, transparent 44%, var(--nfs-yellow) 44%, var(--nfs-yellow) 56%, transparent 56%) 100% 100% / 12px 12px no-repeat;
+}
+
+.swal2-popup > *,
+.modal:not([id*="support"]) > * {
+  position: relative;
+  z-index: 2;
+}
+
+.swal2-title,
+.modal:not([id*="support"]) h2,
+.modal:not([id*="support"]) h3 {
+  font-family: 'Wallpoet', sans-serif !important;
+  font-size: 1.25rem !important;
+  font-style: italic !important;
+  text-transform: uppercase !important;
+  letter-spacing: 2px !important;
+  color: #ffffff !important;
+  padding-bottom: 10px !important;
+  margin: 0 0 14px 0 !important;
+  border-bottom: 1px solid #2b2b2b !important;
+  animation: none !important;
+  text-shadow: none !important;
+}
+
+.swal2-popup .swal2-input,
+.swal2-popup .swal2-textarea,
+.modal:not([id*="support"]) input,
+.modal:not([id*="support"]) textarea {
+  background: #101014 !important;
+  border: 2px solid #555 !important;
+  border-radius: 0 !important;
+  clip-path: none !important;
+  color: #ffffff !important;
+  padding: 12px 14px !important;
+  font-family: 'Arial', 'Helvetica', sans-serif !important;
+  font-size: 0.95rem !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.2s ease, background-color 0.2s ease !important;
+}
+
+.swal2-popup .swal2-input:focus,
+.swal2-popup .swal2-textarea:focus,
+.modal:not([id*="support"]) input:focus,
+.modal:not([id*="support"]) textarea:focus {
+  outline: none !important;
+  border-color: var(--nfs-yellow) !important;
+  background: #15151a !important;
+}
+
+.modal .modal-close-btn,
+.modal .close,
+.modal .close-btn,
+.modal .modal-close,
+[id*="Modal"] .modal-close-btn,
+[id*="modal"] .modal-close-btn,
+.dialog .modal-close-btn,
+.popup .modal-close-btn,
+.modal-box .modal-close-btn,
+.modal-window .modal-close-btn,
+.swal2-popup .swal2-close {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: absolute !important;
+  top: 10px !important;
+  right: 10px !important;
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  max-width: 30px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: var(--nfs-yellow) !important;
+  color: #000000 !important;
+  border: none !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 22px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  text-indent: 0 !important;
+  transform: none !important;
+  z-index: 30 !important;
+  cursor: pointer !important;
+  clip-path: polygon(
+    6px 0, 100% 0,
+    100% calc(100% - 6px), calc(100% - 6px) 100%,
+    0 100%, 0 6px
+  ) !important;
+}
+
+.modal .modal-close-btn:hover,
+.modal .close:hover,
+.modal .close-btn:hover,
+.modal .modal-close:hover,
+[id*="Modal"] .modal-close-btn:hover,
+[id*="modal"] .modal-close-btn:hover,
+.dialog .modal-close-btn:hover,
+.popup .modal-close-btn:hover,
+.modal-box .modal-close-btn:hover,
+.modal-window .modal-close-btn:hover,
+.swal2-popup .swal2-close:hover {
+  background: #c10e0e !important;
+  color: #ffffff !important;
+}
+
+[id*="supportModal"] .support-close-btn,
+[id*="support"].modal .support-close-btn {
+  position: fixed !important;
+  top: 22px !important;
+  right: 24px !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  padding: 10px 20px !important;
+  font-family: 'Wallpoet', sans-serif !important;
+  font-size: 0.85rem !important;
+  z-index: 10002 !important;
+}
+
+.swal2-popup:has(.swal2-image) {
+  max-width: 90vw !important;
+  width: auto !important;
+  padding: 14px !important;
 }
