@@ -58,7 +58,7 @@
   - Authentication (Email & Password)
   - PostgreSQL Database with Row Level Security (RLS)
   - Realtime Presence & Database Changes
-  - Supabase Storage (Profile page, attachments & car photos)
+  - Supabase Storage (Profile picture, attachments & car photos)
 
 ---
 
