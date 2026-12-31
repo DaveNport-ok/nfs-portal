@@ -631,41 +631,6 @@ body.chats-page, body.topic-page, body.leaderboard-page {
   box-shadow: 0 0 30px rgba(0, 0, 0, 0.95) !important;
 }
 
-.badge {
-  font-size: 0.8rem;
-  padding: 5px 8px;
-  border-radius: 0 !important;
-  margin-right: 8px;
-  font-weight: 900;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  line-height: 1;
-  vertical-align: middle;
-
-  clip-path: polygon(
-    6px 0, 100% 0,
-    100% calc(100% - 6px), calc(100% - 6px) 100%,
-    0 100%, 0 6px
-  ) !important;
-}
-
-.badge-admin {
-  background: var(--admin-red, #e74c3c);
-  color: #ffffff;
-  border: none;
-  box-shadow: 0 0 10px rgba(231, 76, 60, 0.4);
-}
-
-.badge-vip {
-  background: var(--nfs-yellow);
-  color: #000000;
-  border: none;
-  box-shadow: 0 0 10px rgba(241, 196, 15, 0.4);
-}
-
 /* ==========================================================================
 5. Стили Специфических Страниц
    ========================================================================== */
