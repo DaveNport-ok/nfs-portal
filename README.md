@@ -47,7 +47,7 @@
 - **Private DMs:** Instant messaging powered by Supabase Realtime channels with notification badges.
 - **Community Forum:** Discussion boards with instant redirection to newly published topics, reply tagging (`@mention`), and moderation controls.
 - **Steam-Style Friends Overlay:** Live tracking of friends activity.
-- **Moderation Suite:** Timed mute penalties, role badges (`ADM`,`VIP`), and global broadcast announcements.
+- **Moderation Suite:** Timed mute penalties, role badges and global broadcast announcements.
 
 ---
 
