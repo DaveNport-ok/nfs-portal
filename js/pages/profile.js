@@ -115,7 +115,7 @@ window.onload = async () => {
 };
 
 /**
- * Отрисовка страницы, если гость открыл собственный профиль (без ?u=)
+ - Отрисовка страницы, если гость открыл собственный профиль (без ?u=)
  */
 function renderGuestSelfProfile() {
   const nameEl = document.getElementById('profName');
@@ -129,7 +129,6 @@ function renderGuestSelfProfile() {
 
   if (nameEl) {
     nameEl.innerText = "GUEST DRIVER";
-    nameEl.classList.remove('admin-glow', 'vip-glow');
     applyPlainFont(nameEl);
   }
 
@@ -304,14 +303,7 @@ function renderFullProfile(data, isMine) {
 
   if (nameEl) {
     nameEl.innerText = data.username;
-    nameEl.classList.remove('admin-glow', 'vip-glow');
     applyPlainFont(nameEl);
-
-    if (data.is_admin) {
-      nameEl.classList.add('admin-glow');
-    } else if (data.is_vip) {
-      nameEl.classList.add('vip-glow');
-    }
 
     if (isMuted) {
       const remainingTimeStr = getMuteRemainingText(data.muted_until);
@@ -333,10 +325,7 @@ function renderFullProfile(data, isMine) {
     }
 
     if (badgeEl) {
-      let badgesHTML = '';
-      if (data.is_admin) badgesHTML += `<span class="badge badge-admin">ADM</span> `;
-      if (data.is_vip) badgesHTML += `<span class="badge badge-vip">VIP</span> `;
-      badgeEl.innerHTML = badgesHTML;
+      badgeEl.innerHTML = '';
     }
   }
 
@@ -595,7 +584,7 @@ window.updateUserStatus = async () => {
 };
 
 /**
- * ИЗМЕНЕНИЕ НИКНЕЙМА И БИО (БЕЗ РАМОК)
+ - ИЗМЕНЕНИЕ НИКНЕЙМА И БИО (БЕЗ РАМОК)
  */
 window.openEditProfile = async () => {
   if (window.myProfile?.isGuest || !window.currentUserId) return;
